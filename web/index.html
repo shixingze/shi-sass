@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>shi-saas</title>
+    <style>
+      /* ── Static-loading 骨架 ─────────────────────────────────────────────── */
+      /* 由 App.vue 的 useStaticLoadingStore 接管显示/隐藏。                    */
+      /* 样式内联在此处,确保在 Vue bundle 下载完成前就能渲染骨架。               */
+      #static-loading {
+        position: fixed;
+        inset: 0;
+        z-index: 99999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #f0f2f5;
+        gap: 24px;
+      }
+
+      #static-loading .sl-logo {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 22px;
+        font-weight: 600;
+        color: #1677ff;
+        letter-spacing: 1px;
+      }
+
+      #static-loading .sl-logo svg {
+        width: 36px;
+        height: 36px;
+        fill: #1677ff;
+      }
+
+      #static-loading .sl-ring {
+        position: relative;
+        width: 56px;
+        height: 56px;
+      }
+
+      #static-loading .sl-ring svg {
+        width: 100%;
+        height: 100%;
+        transform: rotate(-90deg);
+      }
+
+      #static-loading .sl-track {
+        fill: none;
+        stroke: rgba(22, 119, 255, 0.15);
+        stroke-width: 5;
+      }
+
+      #static-loading .sl-bar {
+        fill: none;
+        stroke: #1677ff;
+        stroke-width: 5;
+        stroke-linecap: round;
+        stroke-dasharray: 163.36;
+        stroke-dashoffset: 163.36;
+        animation: sl-spin 1.2s ease-in-out infinite;
+      }
+
+      #static-loading .sl-label {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        color: #8c8c8c;
+      }
+
+      #static-loading .sl-tip {
+        font-size: 13px;
+        color: #8c8c8c;
+        letter-spacing: 0.5px;
+      }
+
+      @keyframes sl-spin {
+        0%   { stroke-dashoffset: 163.36; }
+        50%  { stroke-dashoffset: 40.84; }
+        100% { stroke-dashoffset: 163.36; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <!-- 静态骨架:JS 执行前显示,App.vue 挂载后由 useStaticLoadingStore 隐藏 -->
+      <div id="static-loading">
+        <div class="sl-logo">
+          <!-- 简单六边形 SVG 图标 -->
+          <svg viewBox="0 0 36 36">
+            <polygon points="18,2 32,10 32,26 18,34 4,26 4,10" />
+            <text x="18" y="23" text-anchor="middle" fill="#fff" font-size="14" font-weight="bold">S</text>
+          </svg>
+          shi-saas
+        </div>
+        <div class="sl-ring">
+          <svg viewBox="0 0 64 64">
+            <circle class="sl-track" cx="32" cy="32" r="26" />
+            <circle class="sl-bar" cx="32" cy="32" r="26" />
+          </svg>
+          <div class="sl-label">加载中</div>
+        </div>
+        <div class="sl-tip">正在加载静态资源…</div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

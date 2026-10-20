@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: shi-demo-ext
+  datasource:
+    url: ${SHI_DB_URL:jdbc:mysql://localhost:3306/shi_demo?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&useSSL=false&allowPublicKeyRetrieval=true}
+    username: ${SHI_DB_USER:shi_app}
+    password: ${SHI_DB_PASSWORD:}
+  data:
+    redis:
+      host: ${SHI_REDIS_HOST:localhost}
+      port: ${SHI_REDIS_PORT:6379}
+      password: ${SHI_REDIS_PASSWORD:}
+  # spring.flyway.enabled=false 与 spring.session.redis.repository-type=indexed 由 starter 提供默认值,无需重复配置
+
+shi:
+  flyway:
+    enabled: true
+    ext:
+      enabled: true   # 核心迁移完成后执行 db/migration-ext,历史表 flyway_schema_history_ext
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    banner: false

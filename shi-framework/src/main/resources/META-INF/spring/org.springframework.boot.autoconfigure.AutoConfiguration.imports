@@ -1,0 +1,7 @@
+com.shi.saas.framework.flyway.ShiFlywayAutoConfiguration
+com.shi.saas.framework.mybatis.ShiMybatisAutoConfiguration
+com.shi.saas.framework.security.ShiSecurityAutoConfiguration
+com.shi.saas.framework.web.ShiWebAutoConfiguration
+com.shi.saas.framework.audit.ShiAuditAutoConfiguration
+com.shi.saas.framework.dataclass.DataClassAutoConfiguration
+com.shi.saas.framework.securitycheck.SecurityCheckAutoConfiguration

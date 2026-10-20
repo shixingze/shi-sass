@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.shi</groupId>
+        <artifactId>shi-saas</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>shi-demo-ext</artifactId>
+    <name>shi-demo-ext</name>
+    <description>示例扩展项目:只依赖 starter,带自己的 Flyway 扩展迁移与业务表。CI 中随核心一起构建,用来证明"升级核心不破坏定制"</description>
+
+    <dependencies>
+        <!-- 使用者项目只需要依赖 starter,不需要也不应该依赖核心的内部模块 -->
+        <dependency>
+            <groupId>com.shi</groupId>
+            <artifactId>shi-spring-boot-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.shi</groupId>
+            <artifactId>shi-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

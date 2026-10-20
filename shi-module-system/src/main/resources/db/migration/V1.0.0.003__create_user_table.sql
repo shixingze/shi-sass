@@ -1,0 +1,32 @@
+-- 目的:用户(租户表)。密码仅存哈希,算法由 DelegatingPasswordEncoder 的前缀标识
+
+CREATE TABLE IF NOT EXISTS `sys_user` (
+  `id`                   BIGINT       NOT NULL COMMENT '主键',
+  `tenant_id`            BIGINT       NOT NULL COMMENT '租户ID',
+  `dept_id`              BIGINT       NULL COMMENT '所属部门ID',
+  `username`             VARCHAR(64)  NOT NULL COMMENT '登录名(租户内唯一)',
+  `password`             VARCHAR(255) NOT NULL COMMENT '密码哈希(含算法前缀)',
+  `nickname`             VARCHAR(64)  NOT NULL COMMENT '昵称/姓名',
+  `email`                VARCHAR(128) NULL COMMENT '邮箱',
+  `mobile`               VARCHAR(32)  NULL COMMENT '手机号',
+  `avatar`               VARCHAR(512) NULL COMMENT '头像地址',
+  `status`               TINYINT      NOT NULL DEFAULT 0 COMMENT '状态:0启用 1停用',
+  `must_change_password` TINYINT      NOT NULL DEFAULT 0 COMMENT '下次登录必须改密:0否 1是',
+  `password_changed_at`  DATETIME(3)  NULL COMMENT '最近改密时间(UTC)',
+  `failed_login_count`   INT          NOT NULL DEFAULT 0 COMMENT '连续失败登录次数',
+  `locked_until`         DATETIME(3)  NULL COMMENT '锁定截止时间(UTC)',
+  `last_login_at`        DATETIME(3)  NULL COMMENT '最近登录时间(UTC)',
+  `last_login_ip`        VARCHAR(45)  NULL COMMENT '最近登录IP',
+  `remark`               VARCHAR(255) NULL COMMENT '备注',
+  `created_by`           BIGINT       NULL COMMENT '创建人',
+  `created_at`           DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) COMMENT '创建时间(UTC)',
+  `updated_by`           BIGINT       NULL COMMENT '更新人',
+  `updated_at`           DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) COMMENT '更新时间(UTC)',
+  `deleted`              BIGINT       NOT NULL DEFAULT 0 COMMENT '逻辑删除:0=正常,删除时写入本行id',
+  `version`              INT          NOT NULL DEFAULT 0 COMMENT '乐观锁版本',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_tenant_username` (`tenant_id`, `username`, `deleted`),
+  UNIQUE KEY `uk_tenant_mobile` (`tenant_id`, `mobile`, `deleted`),
+  UNIQUE KEY `uk_tenant_email` (`tenant_id`, `email`, `deleted`),
+  KEY `idx_tenant_dept` (`tenant_id`, `dept_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='用户';

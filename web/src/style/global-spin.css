@@ -1,0 +1,64 @@
+.global-spin {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.global-spin__panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 28px;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15);
+  min-width: 160px;
+}
+
+.global-spin__ring {
+  position: relative;
+  width: 64px;
+  height: 64px;
+}
+
+.global-spin__ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.global-spin__track {
+  fill: none;
+  stroke: rgba(0, 0, 0, 0.08);
+  stroke-width: 6;
+}
+
+.global-spin__bar {
+  fill: none;
+  stroke: #1677ff;
+  stroke-width: 6;
+  stroke-linecap: round;
+  /* 覆盖由 :style 设置的 stroke-dasharray;过渡让进度变化平滑 */
+  transition: stroke-dashoffset 0.1s linear;
+}
+
+.global-spin__label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.88);
+  font-variant-numeric: tabular-nums;
+}
+
+.global-spin__hint {
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.65);
+}
