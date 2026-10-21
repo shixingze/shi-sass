@@ -621,7 +621,10 @@ web/                              # 一个标准的 Vue 项目(npm),不分 works
 ## 16. 可观测与运维
 
 - Actuator:`/actuator/health`(存活/就绪探针)、`/metrics`、`/prometheus`,生产仅内网暴露。
-- 日志:JSON 结构化,统一字段 `traceId`、`tenantId`、`userId`。
+- 日志:SLF4J + Logback(Spring Boot 默认,不额外引入依赖),配置在 `shi-server` 的 `logback-spring.xml`。统一字段 `traceId`、`tenantId`、`userId`(MDC;定时任务无请求时由 `JobRunner` 生成 `job-…` 形式的 traceId)。
+  - 格式 `shi.log.format`(环境变量 `SHI_LOG_FORMAT`):`text`(默认,便于开发阅读)或 `json`(Spring Boot 内置 logstash 格式,一行一条,MDC 自动成字段,生产/容器建议使用);取值写错时应用启动失败。
+  - 输出:控制台 + 文件 `logs/shi-saas.log`(全部)与 `logs/shi-saas-error.log`(仅 ERROR);按天和大小滚动,gz 压缩,默认单文件 100MB、保留 30 天、目录总量上限 5GB;文件走异步队列,队列满时丢弃新日志而不阻塞业务线程。目录、保留天数等见 `shi.log.*`。
+  - 级别:全局 `SHI_LOG_LEVEL`(默认 INFO),本项目代码 `SHI_LOG_LEVEL_APP`(默认 INFO,dev 配置为 DEBUG);任意包或类可用 `logging.level.<包名>` 或环境变量 `LOGGING_LEVEL_<包名大写下划线>` 单独设置,取值 TRACE/DEBUG/INFO/WARN/ERROR/OFF,写错启动失败。测试日志写入 `target/test-logs`。扩展项目需要同样的输出时,复制 `logback-spring.xml` 与 `logback-shi-*.xml` 即可。
 - 追踪:OpenTelemetry Java Agent 或 Micrometer Tracing,默认关闭,配置开启。
 - 配置:`application.yml` + 环境变量覆盖,敏感项只读环境变量。
 - 部署:Docker 多阶段构建、非 root 运行、只读文件系统(目标);提供 compose,Helm 后续补充。

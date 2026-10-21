@@ -34,6 +34,13 @@ shi:
     url: ${SHI_FLYWAY_URL:}
     user: ${SHI_FLYWAY_USER:}
     password: ${SHI_FLYWAY_PASSWORD:}
+  # 运行日志(输出与滚动规则见 logback-spring.xml)。format:text 便于开发阅读,json 供容器/日志平台采集
+  log:
+    format: ${SHI_LOG_FORMAT:text}
+    dir: ${SHI_LOG_DIR:logs}
+    max-history: ${SHI_LOG_MAX_HISTORY:30}
+    max-file-size: ${SHI_LOG_MAX_FILE_SIZE:100MB}
+    total-size-cap: ${SHI_LOG_TOTAL_SIZE_CAP:5GB}
 
 mybatis-plus:
   configuration:
@@ -44,6 +51,12 @@ mybatis-plus:
       id-type: assign_id
 
 logging:
+  # 日志级别:TRACE / DEBUG / INFO / WARN / ERROR / OFF(取值写错应用启动失败)。
+  # 任意包都可以单独设置,例如环境变量 LOGGING_LEVEL_COM_SHI_SAAS_FRAMEWORK_JOB=DEBUG,
+  # 或在 application-local.yml 里写 logging.level.<包名或类名>: DEBUG
+  level:
+    root: ${SHI_LOG_LEVEL:INFO}               # 全局(含第三方库)
+    com.shi.saas: ${SHI_LOG_LEVEL_APP:INFO}   # 本项目代码;dev 配置里为 DEBUG
   charset:
     # Windows 默认 GBK,会让日志里的中文乱码
     console: UTF-8

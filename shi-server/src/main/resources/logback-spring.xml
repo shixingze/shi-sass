@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  运行日志配置(日志库:SLF4J + Logback,由 spring-boot-starter-logging 带入,无需额外依赖)。
+
+  输出:
+    - 控制台:开发看彩色文本;容器/生产设 SHI_LOG_FORMAT=json 输出一行一条 JSON(Spring Boot 内置 logstash 格式,自动带上 MDC)。
+    - logs/shi-saas.log:全部日志,按天 + 按大小滚动,gz 压缩,默认保留 30 天。
+    - logs/shi-saas-error.log:只含 ERROR,便于告警和排查。
+    - 文件输出走异步队列,磁盘慢不拖住请求线程。
+  统一字段:traceId、tenantId、userId(来自 MDC,见 TraceIdFilter / TenantContextFilter / JobRunner)。
+  两种格式的 appender 分别在 logback-shi-text.xml / logback-shi-json.xml,按 shi.log.format 只加载其中一个。
+
+  可调参数(application.yml 或环境变量,均有默认值):
+    shi.log.format         SHI_LOG_FORMAT          text | json,默认 text(只认小写;写错时应用启动失败,见 ShiLogProperties)
+    shi.log.dir            SHI_LOG_DIR             日志目录,默认 ./logs
+    shi.log.max-history    SHI_LOG_MAX_HISTORY     保留天数,默认 30
+    shi.log.max-file-size  SHI_LOG_MAX_FILE_SIZE   单个文件上限,默认 100MB
+    shi.log.total-size-cap SHI_LOG_TOTAL_SIZE_CAP  目录总上限,默认 5GB
+  级别仍用 Spring Boot 的 logging.level.*。
+-->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <springProperty scope="context" name="APP_NAME" source="spring.application.name" defaultValue="shi-saas"/>
+    <springProperty scope="context" name="LOG_FORMAT" source="shi.log.format" defaultValue="text"/>
+    <springProperty scope="context" name="LOG_DIR" source="shi.log.dir" defaultValue="logs"/>
+    <springProperty scope="context" name="LOG_MAX_HISTORY" source="shi.log.max-history" defaultValue="30"/>
+    <springProperty scope="context" name="LOG_MAX_FILE_SIZE" source="shi.log.max-file-size" defaultValue="100MB"/>
+    <springProperty scope="context" name="LOG_TOTAL_SIZE_CAP" source="shi.log.total-size-cap" defaultValue="5GB"/>
+
+    <!-- [traceId,tenantId,userId]:没有值时(启动阶段、后台线程)显示 -,而不是空串 -->
+    <property name="MDC_PATTERN" value="[%X{traceId:--},%X{tenantId:--},%X{userId:--}]"/>
+    <property name="SHI_CONSOLE_PATTERN"
+              value="%clr(%d{HH:mm:ss.SSS}){faint} %clr(%5p) %clr(${PID:-}){magenta} %clr(---){faint} %clr(%-40.40logger{39}){cyan} %clr(${MDC_PATTERN}){yellow} %clr(:){faint} %m%n${LOG_EXCEPTION_CONVERSION_WORD:-%wEx}"/>
+    <!-- 文件里的时间带时区偏移,跨时区查日志不会错位 -->
+    <property name="SHI_FILE_PATTERN"
+              value="%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %5p ${PID:-} --- [%t] %-40.40logger{39} ${MDC_PATTERN} : %m%n${LOG_EXCEPTION_CONVERSION_WORD:-%wEx}"/>
+
+    <!-- 定义 CONSOLE / ASYNC_ALL / ASYNC_ERROR 三个 appender -->
+    <include resource="logback-shi-${LOG_FORMAT}.xml"/>
+
+    <!-- 噪音较大的第三方组件默认调高级别(可用 logging.level.* 覆盖) -->
+    <logger name="org.apache.catalina.startup.DigesterFactory" level="ERROR"/>
+    <logger name="org.apache.tomcat.util.net.NioSelectorPool" level="WARN"/>
+    <logger name="org.hibernate.validator.internal.util.Version" level="WARN"/>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="ASYNC_ALL"/>
+        <appender-ref ref="ASYNC_ERROR"/>
+    </root>
+</configuration>

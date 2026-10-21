@@ -8,6 +8,6 @@ shi:
 
 logging:
   level:
-    com.shi.saas: debug
+    com.shi.saas: ${SHI_LOG_LEVEL_APP:debug}
     # 用户表的 SQL 参数里含密码哈希:即使是开发环境也不要打印
     com.shi.saas.module.system.mapper.SysUserMapper: info

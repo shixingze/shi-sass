@@ -1,16 +1,19 @@
 package com.shi.saas.framework.job;
 
 import com.shi.saas.framework.tenant.TenantContext;
+import com.shi.saas.framework.web.TraceIdFilter;
 import net.javacrumbs.shedlock.core.DefaultLockingTaskExecutor;
 import net.javacrumbs.shedlock.core.LockConfiguration;
 import net.javacrumbs.shedlock.core.LockProvider;
 import net.javacrumbs.shedlock.core.LockingTaskExecutor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.UUID;
 import java.util.function.LongConsumer;
 
 /**
@@ -65,6 +68,21 @@ public class JobRunner {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("任务名不能为空");
         }
+        // 后台线程没有请求带来的 traceId:给这一轮执行分配一个,同一轮的日志才能串起来
+        boolean ownTrace = MDC.get(TraceIdFilter.MDC_KEY) == null;
+        if (ownTrace) {
+            MDC.put(TraceIdFilter.MDC_KEY, "job-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16));
+        }
+        try {
+            return runLocked(name, lockAtMostFor, lockAtLeastFor, task);
+        } finally {
+            if (ownTrace) {
+                MDC.remove(TraceIdFilter.MDC_KEY);
+            }
+        }
+    }
+
+    private Outcome runLocked(String name, Duration lockAtMostFor, Duration lockAtLeastFor, Runnable task) {
         long started = System.nanoTime();
         boolean[] executed = {false};
         // 显式声明 Runnable:否则与 executeWithLock(Task, ...) 重载有歧义

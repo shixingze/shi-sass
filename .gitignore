@@ -22,3 +22,8 @@ dist/
 application-local.yml
 application-local.yaml
 application-local.properties
+
+# 运行日志
+logs/
+*.log
+*.log.gz
