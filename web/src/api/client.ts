@@ -16,6 +16,7 @@ import type {
   LoginLogResp,
   MeResp,
   LoginReq,
+  TenantOption,
   ChangePasswordReq,
   DeptResp,
   DeptCreateReq,
@@ -37,6 +38,13 @@ import type {
   ConfigQuery,
   ConfigCreateReq,
   ConfigUpdateReq,
+  JobResp,
+  JobQuery,
+  JobCreateReq,
+  JobUpdateReq,
+  JobMeta,
+  JobLogResp,
+  JobLogQuery,
   DictTypeResp,
   DictDataResp,
   DictOptionResp,
@@ -113,6 +121,7 @@ const CONFIGS = `${SYSTEM}/configs`
 const TENANTS = `${SYSTEM}/tenants`
 const PACKAGES = `${SYSTEM}/tenant-packages`
 const MENUS = `${SYSTEM}/menus`
+const JOBS = `${SYSTEM}/jobs`
 const AUDIT = '/api/v1/audit'
 
 /** 查询串:忽略 undefined / null / 空字符串。 */
@@ -186,6 +195,8 @@ export function createApiClient(options: ApiClientOptions = {}) {
         await ensureCsrf()
         return request<MeResp>('POST', '/api/v1/auth/login', req)
       },
+      /** 登录页的租户下拉(未登录可访问,只含编码与名称)。 */
+      tenants: () => request<TenantOption[]>('GET', '/api/v1/auth/tenants'),
       logout: () => request<null>('POST', '/api/v1/auth/logout'),
       me: () => request<MeResp>('GET', '/api/v1/auth/me'),
       changePassword: (req: ChangePasswordReq) => request<null>('POST', '/api/v1/auth/password', req),
@@ -252,6 +263,17 @@ export function createApiClient(options: ApiClientOptions = {}) {
       create: (req: MenuCreateReq) => request<MenuResp>('POST', MENUS, req),
       update: (id: string, req: MenuUpdateReq) => request<MenuResp>('PUT', `${MENUS}/${id}`, req),
       remove: (id: string) => request<null>('DELETE', `${MENUS}/${id}`),
+    },
+    jobs: {
+      page: (query: JobQuery = {}) => request<PageResult<JobResp>>('GET', `${JOBS}${toQuery(query)}`),
+      meta: () => request<JobMeta>('GET', `${JOBS}/meta`),
+      create: (req: JobCreateReq) => request<JobResp>('POST', JOBS, req),
+      update: (id: string, req: JobUpdateReq) => request<JobResp>('PUT', `${JOBS}/${id}`, req),
+      setStatus: (id: string, status: number) => request<JobResp>('PUT', `${JOBS}/${id}/status`, { status }),
+      remove: (id: string) => request<null>('DELETE', `${JOBS}/${id}`),
+      /** 立即异步执行一次;结果在执行日志里看。 */
+      run: (id: string) => request<null>('POST', `${JOBS}/${id}/run`),
+      logs: (query: JobLogQuery = {}) => request<PageResult<JobLogResp>>('GET', `${JOBS}/logs${toQuery(query)}`),
     },
     security: {
       check: () => request<SecurityCheckReport>('GET', `${SYSTEM}/security-check`),

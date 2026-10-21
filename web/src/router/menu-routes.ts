@@ -1,6 +1,6 @@
 import type { NavMenu } from '@/api'
 import type { Router } from 'vue-router'
-import { viewComponents } from './components'
+import { resolveView } from './components'
 
 /** 布局路由的名字:动态路由都挂在它下面,共用侧栏和顶栏。 */
 export const LAYOUT_ROUTE = 'layout'
@@ -9,7 +9,7 @@ export const LAYOUT_ROUTE = 'layout'
 const RESERVED_PATHS = new Set(['/', '/login', '/change-password', '/dashboard', '/403'])
 const PATH_PATTERN = /^\/[A-Za-z0-9/_-]*$/
 
-/** 菜单能否成为一条路由:是菜单、路径合法、不占用自带页面、组件已在前端登记。侧栏用同一个判断,保证"点得到的一定打得开"。 */
+/** 菜单能否成为一条路由:是菜单、路径合法、不占用自带页面、component 能在 views 下找到对应文件。侧栏用同一个判断,保证"点得到的一定打得开"。 */
 export function isRoutableMenu(menu: NavMenu): menu is NavMenu & { path: string; component: string } {
   return (
     menu.type === 2 &&
@@ -17,7 +17,7 @@ export function isRoutableMenu(menu: NavMenu): menu is NavMenu & { path: string;
     PATH_PATTERN.test(menu.path) &&
     !RESERVED_PATHS.has(menu.path) &&
     !!menu.component &&
-    menu.component in viewComponents
+    resolveView(menu.component) !== undefined
   )
 }
 
@@ -60,7 +60,7 @@ export function syncMenuRoutes(router: Router, menus: NavMenu[]): boolean {
     router.addRoute(LAYOUT_ROUTE, {
       name,
       path: menu.path,
-      component: viewComponents[menu.component]!,
+      component: resolveView(menu.component)!,
       meta: { title: menu.name, permission: menu.permission ?? undefined, keepAlive: menu.keepAlive },
     })
     state.names.push(name)

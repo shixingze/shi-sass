@@ -25,6 +25,7 @@ import com.shi.saas.module.system.dto.TenantAdminResetReq;
 import com.shi.saas.module.system.dto.TenantAdminResp;
 import com.shi.saas.module.system.dto.TenantCreateReq;
 import com.shi.saas.module.system.dto.TenantCreateResp;
+import com.shi.saas.module.system.dto.TenantOptionResp;
 import com.shi.saas.module.system.dto.TenantQuery;
 import com.shi.saas.module.system.dto.TenantResp;
 import com.shi.saas.module.system.dto.TenantUpdateReq;
@@ -124,6 +125,20 @@ public class TenantService {
     public TenantResp get(Long id) {
         PlatformGuard.requirePlatformTenant(PLATFORM_ONLY);
         return view(require(id));
+    }
+
+    /**
+     * 登录页的租户下拉:未登录即可访问,因此只返回「编码 + 名称」,且只列启用中的租户。
+     * 不做平台校验(登录时还不知道是哪个租户);过期租户允许出现在列表里,登录时由 LoginService 给出明确提示。
+     */
+    public List<TenantOptionResp> loginOptions() {
+        return tenantMapper.selectList(new LambdaQueryWrapper<SysTenant>()
+                        .select(SysTenant::getCode, SysTenant::getName)
+                        .eq(SysTenant::getStatus, 0)
+                        .orderByAsc(SysTenant::getCode))
+                .stream()
+                .map(t -> new TenantOptionResp(t.getCode(), t.getName()))
+                .toList();
     }
 
     // ------------------------------------------------------------------ 新增

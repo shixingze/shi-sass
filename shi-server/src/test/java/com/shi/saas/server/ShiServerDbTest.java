@@ -97,7 +97,8 @@ class ShiServerDbTest {
                 MigrationVersion.fromVersion("1.0.0.005"), MigrationVersion.fromVersion("1.0.0.006"),
                 MigrationVersion.fromVersion("1.0.0.007"), MigrationVersion.fromVersion("1.0.0.008"),
                 MigrationVersion.fromVersion("1.0.0.009"), MigrationVersion.fromVersion("1.0.0.010"),
-                MigrationVersion.fromVersion("1.0.0.011"), MigrationVersion.fromVersion("1.0.0.012"));
+                MigrationVersion.fromVersion("1.0.0.011"), MigrationVersion.fromVersion("1.0.0.012"),
+                MigrationVersion.fromVersion("1.0.0.013"), MigrationVersion.fromVersion("1.0.0.014"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sys_menu", Integer.class)).isGreaterThan(30);
     }
 

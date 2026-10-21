@@ -26,16 +26,19 @@ export function toInstant(localDateTime: string | null | undefined): string | un
 
 export const OP_TYPE_LABELS: Record<number, string> = { 1: '新增', 2: '修改', 3: '删除', 4: '其他' }
 
-/** 后端的 UTC 时间(如 2026-10-18T21:03:04.123)→ <input type="datetime-local"> 需要的本地时间(2026-10-19T05:03)。 */
+/**
+ * 后端的 UTC 时间(如 2026-10-18T21:03:04.123)→ 日期选择器需要的本地时间字符串(2026-10-19 05:03:04)。
+ * 配合 `DatePicker` 的 value-format="YYYY-MM-DD HH:mm:ss" 使用。
+ */
 export function utcToLocalInput(value: string | null | undefined): string {
   if (!value) return ''
   const date = new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(value) ? value : `${value}Z`)
   if (Number.isNaN(date.getTime())) return ''
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
 }
 
-/** 本地时间输入框的值 → 后端需要的 UTC 时间(不带时区)。空值返回 undefined。 */
+/** 本地时间字符串(2026-10-19 05:03:04)→ 后端需要的 UTC 时间(不带时区)。空值返回 undefined。 */
 export function localInputToUtc(value: string | null | undefined): string | undefined {
   if (!value) return undefined
   const date = new Date(value)

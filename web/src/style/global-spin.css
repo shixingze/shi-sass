@@ -15,8 +15,8 @@
   gap: 12px;
   padding: 24px 28px;
   border-radius: 8px;
-  background: #ffffff;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15);
+  background: var(--shi-surface, #ffffff);
+  box-shadow: var(--shi-shadow-md, 0 6px 24px rgba(0, 0, 0, 0.15));
   min-width: 160px;
 }
 
@@ -34,13 +34,13 @@
 
 .global-spin__track {
   fill: none;
-  stroke: rgba(0, 0, 0, 0.08);
+  stroke: color-mix(in srgb, var(--shi-text, #000000) 14%, transparent);
   stroke-width: 6;
 }
 
 .global-spin__bar {
   fill: none;
-  stroke: #1677ff;
+  stroke: var(--shi-primary, #1677ff);
   stroke-width: 6;
   stroke-linecap: round;
   /* 覆盖由 :style 设置的 stroke-dasharray;过渡让进度变化平滑 */
@@ -54,11 +54,11 @@
   align-items: center;
   justify-content: center;
   font-size: 14px;
-  color: rgba(0, 0, 0, 0.88);
+  color: var(--shi-text, rgba(0, 0, 0, 0.88));
   font-variant-numeric: tabular-nums;
 }
 
 .global-spin__hint {
   font-size: 13px;
-  color: rgba(0, 0, 0, 0.65);
+  color: var(--shi-text-secondary, rgba(0, 0, 0, 0.65));
 }

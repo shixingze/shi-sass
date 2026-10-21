@@ -88,6 +88,6 @@ function onPage(next: number) {
   margin-bottom: 8px;
 }
 .shi-history-head span {
-  color: #8c8c8c;
+  color: var(--shi-text-muted);
 }
 </style>

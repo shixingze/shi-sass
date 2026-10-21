@@ -51,8 +51,8 @@ import static org.assertj.core.api.Assertions.assertThat;
         // 本类会从同一个 IP 登录很多次,放宽限流(限流本身由 AuthFlowTest 验证)
         "shi.security.login.ip-limit=100000",
         "shi.security.login.account-limit=100000",
-        // 租户到期扫描由测试显式调用,关闭定时执行以免与断言抢时间
-        "shi.tenant.expiry-sweep.cron=-"
+        // 定时任务由测试显式触发(租户到期扫描直接调用 sweep()),关闭自动调度以免与断言抢时间
+        "shi.job.scheduler.enabled=false"
 })
 @AutoConfigureMockMvc
 abstract class AdminTestBase {

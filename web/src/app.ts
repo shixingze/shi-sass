@@ -3,7 +3,7 @@ import { createPermissionDirective } from '@/directives/permission'
 import { createAppRouter } from '@/router'
 import { syncMenuRoutes } from '@/router/menu-routes'
 import { useAuthStore } from '@/stores/auth'
-import { message } from 'ant-design-vue'
+import { msg } from '@/utils/message'
 import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import type { RouterHistory } from 'vue-router'
@@ -35,7 +35,7 @@ export function setupApp(history?: RouterHistory) {
         void router.replace('/403')
       } else if (auth.me && [...auth.permissions].sort().join(',') !== before) {
         // 管理员改自己所在租户的角色时,自己也会被重载一次;权限没有实际变化就不打扰
-        message.info('你的权限已更新')
+        msg.info('你的权限已更新')
       }
     })
   }

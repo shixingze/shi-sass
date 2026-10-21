@@ -177,6 +177,8 @@ public class ShiSecurityAutoConfiguration {
                 .authorizeHttpRequests(auth -> {
                     auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll();
                     auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll();
+                    // 登录页的租户下拉:未登录可访问,只返回启用租户的「编码 + 名称」
+                    auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/tenants").permitAll();
                     auth.requestMatchers("/actuator/health", "/actuator/health/**").permitAll();
                     if (properties.isPermitApiDocs()) {
                         auth.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll();

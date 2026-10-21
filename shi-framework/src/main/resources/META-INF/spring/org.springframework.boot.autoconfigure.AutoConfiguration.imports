@@ -5,3 +5,4 @@ com.shi.saas.framework.web.ShiWebAutoConfiguration
 com.shi.saas.framework.audit.ShiAuditAutoConfiguration
 com.shi.saas.framework.dataclass.DataClassAutoConfiguration
 com.shi.saas.framework.securitycheck.SecurityCheckAutoConfiguration
+com.shi.saas.framework.job.ShiJobAutoConfiguration

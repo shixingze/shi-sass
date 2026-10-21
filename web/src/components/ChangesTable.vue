@@ -40,6 +40,6 @@ function show(value: FieldChange['old']): string {
 
 <style scoped>
 .shi-empty {
-  color: #bfbfbf;
+  color: var(--shi-text-muted);
 }
 </style>

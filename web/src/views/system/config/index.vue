@@ -4,7 +4,9 @@ import type { ConfigResp } from '@/api'
 import { Button, Checkbox, Form, Input, Modal, Popconfirm, Space, Table, Tag, message } from 'ant-design-vue'
 import { onMounted, reactive, ref } from 'vue'
 import { formatTime } from '@/utils/format'
+import TablePageLayout from '@/components/TablePageLayout.vue'
 import { reportError } from '@/utils/report'
+import { tablePagination } from '@/utils/table'
 
 const MASK = '******'
 
@@ -32,6 +34,12 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+/** 清空搜索条件并回到第一页 */
+function reset() {
+  query.keyword = ''
+  search()
 }
 
 function search() {
@@ -111,43 +119,57 @@ onMounted(load)
 </script>
 
 <template>
-  <Form :model="query" layout="inline" class="shi-toolbar" @finish="search">
-    <Form.Item label="关键字">
-      <Input v-model:value="query.keyword" placeholder="参数键 / 名称" allow-clear :maxlength="128" />
-    </Form.Item>
-    <Form.Item>
-      <Space>
-        <Button type="primary" html-type="submit" data-testid="config-search">查询</Button>
-        <Button v-permission="'system:config:create'" data-testid="config-create" @click="openCreate">新增参数</Button>
-      </Space>
-    </Form.Item>
-  </Form>
-
-  <Table
-    :columns="columns"
-    :data-source="rows"
-    :loading="loading"
-    row-key="id"
-    size="middle"
-    :pagination="{ current: query.page, pageSize: query.size, total, showSizeChanger: true, showTotal: (t: number) => `共 ${t} 条` }"
-    @change="onTableChange"
-  >
-    <template #bodyCell="{ column, record }">
-      <template v-if="column.key === 'configValue'">
-        {{ record.configValue }}
-        <Tag v-if="record.sensitive === 1" color="orange">敏感</Tag>
-      </template>
-      <template v-else-if="column.key === 'updatedAt'">{{ formatTime(record.updatedAt) }}</template>
-      <template v-else-if="column.key === 'action'">
-        <Space :size="8">
-          <a v-permission="'system:config:update'" @click="openEdit(record as ConfigResp)">编辑</a>
-          <Popconfirm title="确认删除该参数?" @confirm="remove(record as ConfigResp)">
-            <a v-permission="'system:config:delete'" class="shi-danger">删除</a>
-          </Popconfirm>
-        </Space>
-      </template>
+  <TablePageLayout>
+    <template #search>
+      <Form :model="query" layout="inline" @finish="search">
+        <Form.Item label="关键字">
+          <Input v-model:value="query.keyword" placeholder="参数键 / 名称" allow-clear :maxlength="128" />
+        </Form.Item>
+        <Form.Item>
+          <Space :size="8">
+            <Button type="primary" html-type="submit" data-testid="config-search">查询</Button>
+            <Button @click="reset">重置</Button>
+          </Space>
+        </Form.Item>
+      </Form>
     </template>
-  </Table>
+
+    <template #actions>
+      <Button v-permission="'system:config:create'" type="primary" data-testid="config-create" @click="openCreate">新增参数</Button>
+    </template>
+
+    <template #extra>
+      <Button type="text" title="刷新" :loading="loading" @click="load">
+        <template #icon><ReloadOutlined /></template>
+      </Button>
+    </template>
+
+    <Table
+      :columns="columns"
+      :data-source="rows"
+      :loading="loading"
+      row-key="id"
+      size="middle"
+      :pagination="tablePagination(query, total)"
+      @change="onTableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'configValue'">
+          {{ record.configValue }}
+          <Tag v-if="record.sensitive === 1" color="orange">敏感</Tag>
+        </template>
+        <template v-else-if="column.key === 'updatedAt'">{{ formatTime(record.updatedAt) }}</template>
+        <template v-else-if="column.key === 'action'">
+          <Space :size="8">
+            <a v-permission="'system:config:update'" @click="openEdit(record as ConfigResp)">编辑</a>
+            <Popconfirm title="确认删除该参数?" @confirm="remove(record as ConfigResp)">
+              <a v-permission="'system:config:delete'" class="shi-danger">删除</a>
+            </Popconfirm>
+          </Space>
+        </template>
+      </template>
+    </Table>
+  </TablePageLayout>
 
   <Modal v-model:open="editOpen" :title="editing ? '编辑参数' : '新增参数'" :confirm-loading="saving" @ok="save">
     <Form :model="form" layout="vertical">
@@ -170,10 +192,6 @@ onMounted(load)
 </template>
 
 <style scoped>
-.shi-toolbar {
-  margin-bottom: 16px;
-  row-gap: 8px;
-}
 .shi-danger {
   color: #ff4d4f;
 }

@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { api } from '@/api'
 import type { PackageBrief, TenantAdminResp, TenantResp } from '@/api'
-import { Alert, Button, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Typography, message } from 'ant-design-vue'
+import {
+  Alert, Button, Col, DatePicker, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Switch, Table, Tag, Typography, message,
+} from 'ant-design-vue'
 import { onMounted, reactive, ref } from 'vue'
 import AuditHistoryDrawer from '@/components/AuditHistoryDrawer.vue'
 import { formatTime, localInputToUtc, utcToLocalInput } from '@/utils/format'
+import TablePageLayout from '@/components/TablePageLayout.vue'
 import { reportError } from '@/utils/report'
+import { tablePagination } from '@/utils/table'
 
 const rows = ref<TenantResp[]>([])
 const total = ref(0)
@@ -55,6 +59,14 @@ async function loadPackages() {
   }
 }
 
+/** 清空搜索条件并回到第一页 */
+function reset() {
+  query.keyword = ''
+  query.packageId = undefined
+  query.status = undefined
+  search()
+}
+
 function search() {
   query.page = 1
   void load()
@@ -77,8 +89,8 @@ interface TenantForm {
   domain: string
   /** -1 不限 */
   maxUsers: number
-  /** datetime-local 的值,空表示永久有效 */
-  expireAt: string
+  /** 日期选择器的值("YYYY-MM-DD HH:mm:ss"),空表示永久有效 */
+  expireAt: string | undefined
   status: number
   remark: string
   adminUsername: string
@@ -87,7 +99,7 @@ interface TenantForm {
 }
 
 const blank = (): TenantForm => ({
-  code: '', name: '', packageId: undefined, contactName: '', contactPhone: '', domain: '', maxUsers: -1, expireAt: '',
+  code: '', name: '', packageId: undefined, contactName: '', contactPhone: '', domain: '', maxUsers: -1, expireAt: undefined,
   status: 0, remark: '', adminUsername: 'admin', adminNickname: '', adminPassword: '',
 })
 
@@ -113,7 +125,7 @@ function openEdit(tenant: TenantResp) {
     contactPhone: tenant.contactPhone ?? '',
     domain: tenant.domain ?? '',
     maxUsers: tenant.maxUsers,
-    expireAt: utcToLocalInput(tenant.expireAt),
+    expireAt: utcToLocalInput(tenant.expireAt) || undefined,
     status: tenant.status,
     remark: tenant.remark ?? '',
   })
@@ -275,84 +287,104 @@ onMounted(() => {
 </script>
 
 <template>
-  <Form :model="query" layout="inline" class="shi-toolbar" @finish="search">
-    <Form.Item label="关键字">
-      <Input v-model:value="query.keyword" placeholder="编码 / 名称" allow-clear :maxlength="64" />
-    </Form.Item>
-    <Form.Item label="套餐">
-      <Select
-        v-model:value="query.packageId"
-        allow-clear
-        placeholder="全部"
-        style="width: 160px"
-        :options="packages.map((p) => ({ value: p.id, label: p.name }))"
-      />
-    </Form.Item>
-    <Form.Item label="状态">
-      <Select
-        v-model:value="query.status"
-        allow-clear
-        placeholder="全部"
-        style="width: 100px"
-        :options="[{ value: 0, label: '启用' }, { value: 1, label: '停用' }]"
-      />
-    </Form.Item>
-    <Form.Item>
-      <Space>
-        <Button type="primary" html-type="submit" data-testid="tenant-search">查询</Button>
-        <Button v-permission="'system:tenant:create'" data-testid="tenant-create" @click="openCreate">新增租户</Button>
-      </Space>
-    </Form.Item>
-  </Form>
-
-  <Table
-    :columns="columns"
-    :data-source="rows"
-    :loading="loading"
-    row-key="id"
-    size="middle"
-    :pagination="{ current: query.page, pageSize: query.size, total, showSizeChanger: true, showTotal: (t: number) => `共 ${t} 条` }"
-    @change="onTableChange"
-  >
-    <template #bodyCell="{ column, record }">
-      <template v-if="column.key === 'code'">
-        {{ record.code }} <Tag v-if="record.platform" color="purple">平台</Tag>
-      </template>
-      <template v-else-if="column.key === 'contact'">
-        {{ [record.contactName, record.contactPhone].filter(Boolean).join(' ') || '-' }}
-      </template>
-      <template v-else-if="column.key === 'maxUsers'">{{ record.maxUsers < 0 ? '不限' : record.maxUsers }}</template>
-      <template v-else-if="column.key === 'expireAt'">{{ record.expireAt ? formatTime(record.expireAt) : '永久' }}</template>
-      <template v-else-if="column.key === 'status'">
-        <Switch
-          v-if="!record.platform"
-          v-permission="'system:tenant:update'"
-          size="small"
-          :checked="record.status === 0"
-          data-testid="tenant-status"
-          @change="(v: boolean | string | number) => toggle(record as TenantResp, !!v)"
-        />
-        <Tag v-else color="success">启用</Tag>
-      </template>
-      <template v-else-if="column.key === 'action'">
-        <Space :size="8">
-          <a v-permission="'system:tenant:update'" data-testid="tenant-edit" @click="openEdit(record as TenantResp)">编辑</a>
-          <a
-            v-if="!record.platform"
-            v-permission="'system:tenant:reset-admin-password'"
-            data-testid="tenant-reset-admin"
-            @click="openReset(record as TenantResp)"
-          >重置管理员密码</a>
-          <a v-permission="'audit:history:view'" @click="history = record as TenantResp">变更历史</a>
-          <Popconfirm v-if="!record.platform" title="确认删除该租户?其用户将无法登录" @confirm="remove(record as TenantResp)">
-            <a v-permission="'system:tenant:delete'" class="shi-danger" data-testid="tenant-delete">删除</a>
-          </Popconfirm>
-        </Space>
-      </template>
+  <TablePageLayout>
+    <template #search>
+      <Form :model="query" layout="inline" @finish="search">
+        <Form.Item label="关键字">
+          <Input v-model:value="query.keyword" placeholder="编码 / 名称" allow-clear :maxlength="64" />
+        </Form.Item>
+        <Form.Item label="套餐">
+          <Select
+            v-model:value="query.packageId"
+            allow-clear
+            placeholder="全部"
+            style="width: 160px"
+            :options="packages.map((p) => ({ value: p.id, label: p.name }))"
+          />
+        </Form.Item>
+        <Form.Item label="状态">
+          <Select
+            v-model:value="query.status"
+            allow-clear
+            placeholder="全部"
+            style="width: 100px"
+            :options="[{ value: 0, label: '启用' }, { value: 1, label: '停用' }]"
+          />
+        </Form.Item>
+        <Form.Item>
+          <Space :size="8">
+            <Button type="primary" html-type="submit" data-testid="tenant-search">查询</Button>
+            <Button @click="reset">重置</Button>
+          </Space>
+        </Form.Item>
+      </Form>
     </template>
-  </Table>
 
-  <Modal v-model:open="editOpen" :title="editing ? `编辑租户:${editing.code}` : '新增租户'" :confirm-loading="saving" :width="640" @ok="save">
+    <template #actions>
+      <Button v-permission="'system:tenant:create'" type="primary" data-testid="tenant-create" @click="openCreate">新增租户</Button>
+    </template>
+
+    <template #extra>
+      <Button type="text" title="刷新" :loading="loading" @click="load">
+        <template #icon><ReloadOutlined /></template>
+      </Button>
+    </template>
+
+    <Table
+      :columns="columns"
+      :data-source="rows"
+      :loading="loading"
+      row-key="id"
+      size="middle"
+      :pagination="tablePagination(query, total)"
+      @change="onTableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'code'">
+          {{ record.code }} <Tag v-if="record.platform" color="purple">平台</Tag>
+        </template>
+        <template v-else-if="column.key === 'contact'">
+          {{ [record.contactName, record.contactPhone].filter(Boolean).join(' ') || '-' }}
+        </template>
+        <template v-else-if="column.key === 'maxUsers'">{{ record.maxUsers < 0 ? '不限' : record.maxUsers }}</template>
+        <template v-else-if="column.key === 'expireAt'">{{ record.expireAt ? formatTime(record.expireAt) : '永久' }}</template>
+        <template v-else-if="column.key === 'status'">
+          <Switch
+            v-if="!record.platform"
+            v-permission="'system:tenant:update'"
+            size="small"
+            :checked="record.status === 0"
+            data-testid="tenant-status"
+            @change="(v: boolean | string | number) => toggle(record as TenantResp, !!v)"
+          />
+          <Tag v-else color="success">启用</Tag>
+        </template>
+        <template v-else-if="column.key === 'action'">
+          <Space :size="8">
+            <a v-permission="'system:tenant:update'" data-testid="tenant-edit" @click="openEdit(record as TenantResp)">编辑</a>
+            <a
+              v-if="!record.platform"
+              v-permission="'system:tenant:reset-admin-password'"
+              data-testid="tenant-reset-admin"
+              @click="openReset(record as TenantResp)"
+            >重置管理员密码</a>
+            <a v-permission="'audit:history:view'" @click="history = record as TenantResp">变更历史</a>
+            <Popconfirm v-if="!record.platform" title="确认删除该租户?其用户将无法登录" @confirm="remove(record as TenantResp)">
+              <a v-permission="'system:tenant:delete'" class="shi-danger" data-testid="tenant-delete">删除</a>
+            </Popconfirm>
+          </Space>
+        </template>
+      </template>
+    </Table>
+  </TablePageLayout>
+
+  <Modal
+    v-model:open="editOpen"
+    :title="editing ? `编辑租户:${editing.code}` : '新增租户'"
+    :confirm-loading="saving"
+    :width="720"
+    @ok="save"
+  >
     <Alert
       v-if="editing && !editing.platform"
       type="warning"
@@ -360,43 +392,101 @@ onMounted(() => {
       message="更换套餐会立即同步该租户的授权;停用或设置过去的到期时间会让其在线用户下次操作即被退出"
       style="margin-bottom: 16px"
     />
+    <!-- 两列布局:租户基础信息 + 管理员账号分区块,避免一长条下滚 -->
     <Form :model="form" layout="vertical">
-      <Form.Item label="编码" required extra="登录时使用,创建后不可修改">
-        <Input v-model:value="form.code" :disabled="!!editing" placeholder="如 acme" :maxlength="32" />
-      </Form.Item>
-      <Form.Item label="名称" required><Input v-model:value="form.name" :maxlength="64" /></Form.Item>
-      <Form.Item label="套餐" required>
-        <Select v-model:value="form.packageId" :disabled="editing?.platform" :options="packageOptions()" placeholder="选择套餐" />
-      </Form.Item>
-      <Space align="start" style="width: 100%">
-        <Form.Item label="联系人"><Input v-model:value="form.contactName" :maxlength="64" /></Form.Item>
-        <Form.Item label="联系电话" :extra="editing ? '原样保留表示不修改' : undefined">
-          <Input v-model:value="form.contactPhone" :maxlength="32" />
-        </Form.Item>
-      </Space>
-      <Form.Item label="绑定域名"><Input v-model:value="form.domain" placeholder="如 acme.example.com" :maxlength="128" /></Form.Item>
-      <Space align="start">
-        <Form.Item label="账号上限" extra="-1 表示不限">
-          <InputNumber v-model:value="form.maxUsers" :min="-1" :max="1000000" />
-        </Form.Item>
-        <Form.Item v-if="!editing?.platform" label="到期时间" extra="留空表示永久有效">
-          <input v-model="form.expireAt" type="datetime-local" class="ant-input" data-testid="tenant-expire" />
-        </Form.Item>
-      </Space>
-      <Form.Item v-if="editing && !editing.platform" label="启用">
-        <Switch :checked="form.status === 0" @change="(v: boolean | string | number) => (form.status = v ? 0 : 1)" />
-      </Form.Item>
-      <Form.Item label="备注"><Input v-model:value="form.remark" :maxlength="255" /></Form.Item>
+      <Row :gutter="16">
+        <Col :span="12">
+          <Form.Item label="编码" required extra="登录时使用,创建后不可修改">
+            <Input v-model:value="form.code" :disabled="!!editing" placeholder="如 acme" :maxlength="32" />
+          </Form.Item>
+        </Col>
+        <Col :span="12">
+          <Form.Item label="名称" required>
+            <Input v-model:value="form.name" placeholder="租户名称" :maxlength="64" />
+          </Form.Item>
+        </Col>
+
+        <Col :span="12">
+          <Form.Item label="套餐" required>
+            <Select
+              v-model:value="form.packageId"
+              :disabled="editing?.platform"
+              :options="packageOptions()"
+              placeholder="选择套餐"
+            />
+          </Form.Item>
+        </Col>
+        <Col :span="12">
+          <Form.Item label="绑定域名" extra="留空表示不绑定,可用任意域名访问">
+            <Input v-model:value="form.domain" placeholder="如 acme.example.com" :maxlength="128" />
+          </Form.Item>
+        </Col>
+
+        <Col :span="12">
+          <Form.Item label="联系人">
+            <Input v-model:value="form.contactName" placeholder="联系人姓名" :maxlength="64" />
+          </Form.Item>
+        </Col>
+        <Col :span="12">
+          <Form.Item label="联系电话" :extra="editing ? '原样保留表示不修改' : undefined">
+            <Input v-model:value="form.contactPhone" placeholder="手机或座机" :maxlength="32" />
+          </Form.Item>
+        </Col>
+
+        <Col :span="12">
+          <Form.Item label="账号上限" extra="-1 表示不限">
+            <InputNumber v-model:value="form.maxUsers" :min="-1" :max="1000000" style="width: 100%" />
+          </Form.Item>
+        </Col>
+        <Col v-if="!editing?.platform" :span="12">
+          <Form.Item label="到期时间" extra="留空表示永久有效">
+            <DatePicker
+              v-model:value="form.expireAt"
+              show-time
+              value-format="YYYY-MM-DD HH:mm:ss"
+              format="YYYY-MM-DD HH:mm:ss"
+              :placeholder="'选择到期时间'"
+              style="width: 100%"
+              data-testid="tenant-expire"
+            />
+          </Form.Item>
+        </Col>
+
+        <Col :span="24">
+          <Form.Item label="备注"><Input v-model:value="form.remark" placeholder="备注" :maxlength="255" /></Form.Item>
+        </Col>
+
+        <Col v-if="editing && !editing.platform" :span="12">
+          <Form.Item label="启用" extra="停用后该租户的在线用户下次操作即被退出">
+            <Switch
+              :checked="form.status === 0"
+              checked-children="启用"
+              un-checked-children="停用"
+              @change="(v: boolean | string | number) => (form.status = v ? 0 : 1)"
+            />
+          </Form.Item>
+        </Col>
+      </Row>
 
       <template v-if="!editing">
-        <h4>初始管理员</h4>
-        <Space align="start">
-          <Form.Item label="登录名" required><Input v-model:value="form.adminUsername" :maxlength="64" /></Form.Item>
-          <Form.Item label="姓名"><Input v-model:value="form.adminNickname" placeholder="租户管理员" :maxlength="64" /></Form.Item>
-        </Space>
-        <Form.Item label="初始密码" extra="留空由系统生成随机密码(创建后只显示一次);首次登录必须修改密码">
-          <Input.Password v-model:value="form.adminPassword" autocomplete="new-password" :maxlength="128" />
-        </Form.Item>
+        <div class="shi-form-section">初始管理员</div>
+        <Row :gutter="16">
+          <Col :span="12">
+            <Form.Item label="登录名" required extra="创建后不可修改">
+              <Input v-model:value="form.adminUsername" placeholder="登录名" :maxlength="64" />
+            </Form.Item>
+          </Col>
+          <Col :span="12">
+            <Form.Item label="姓名">
+              <Input v-model:value="form.adminNickname" placeholder="租户管理员" :maxlength="64" />
+            </Form.Item>
+          </Col>
+          <Col :span="24">
+            <Form.Item label="初始密码" extra="留空由系统生成(只显示一次);首次登录必须修改">
+              <Input.Password v-model:value="form.adminPassword" placeholder="留空自动生成" autocomplete="new-password" :maxlength="128" />
+            </Form.Item>
+          </Col>
+        </Row>
       </template>
     </Form>
   </Modal>
@@ -481,11 +571,16 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.shi-toolbar {
-  margin-bottom: 16px;
-  row-gap: 8px;
-}
 .shi-danger {
   color: #ff4d4f;
+}
+/* 弹窗里的分区标题:一条细分隔线 + 左对齐小标题,和上面的字段左边缘齐平 */
+.shi-form-section {
+  margin: 4px 0 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--shi-divider);
+  color: var(--shi-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
 }
 </style>

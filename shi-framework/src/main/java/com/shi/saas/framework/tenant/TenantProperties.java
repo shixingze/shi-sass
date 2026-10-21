@@ -26,5 +26,8 @@ public class TenantProperties {
             "sys_package_menu",
             "sys_menu",
             "sys_dict_type",
-            "sys_dict_data"));
+            "sys_dict_data",
+            // 定时任务由平台统一管理,不属于任何租户
+            "sys_job",
+            "sys_job_log"));
 }

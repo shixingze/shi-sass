@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { api } from '@/api'
 import type { DeptResp, RoleBrief, UserResp } from '@/api'
-import { Button, Form, Input, Modal, Popconfirm, Select, Space, Table, Tag, message } from 'ant-design-vue'
+import { Button, Col, Form, Input, Modal, Popconfirm, Row, Select, Space, Table, Tag, message } from 'ant-design-vue'
+import { ReloadOutlined } from '@ant-design/icons-vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import AuditHistoryDrawer from '@/components/AuditHistoryDrawer.vue'
+import TablePageLayout from '@/components/TablePageLayout.vue'
 import { useAuthStore } from '@/stores/auth'
 import { formatTime } from '@/utils/format'
 import { reportError } from '@/utils/report'
+import { tablePagination } from '@/utils/table'
 
 const auth = useAuthStore()
 
@@ -76,6 +79,14 @@ async function load() {
 function search() {
   query.page = 1
   void load()
+}
+
+/** 清空搜索条件并回到第一页 */
+function reset() {
+  query.keyword = ''
+  query.deptId = undefined
+  query.status = undefined
+  search()
 }
 
 function onTableChange(pagination: { current?: number; pageSize?: number }) {
@@ -268,97 +279,143 @@ onMounted(() => {
 </script>
 
 <template>
-  <Form :model="query" layout="inline" class="shi-toolbar" @finish="search">
-    <Form.Item label="关键字">
-      <Input v-model:value="query.keyword" placeholder="登录名 / 姓名 / 手机号" allow-clear :maxlength="64" />
-    </Form.Item>
-    <Form.Item label="部门">
-      <Select v-model:value="query.deptId" :options="deptOptions" placeholder="全部" allow-clear style="width: 180px" />
-    </Form.Item>
-    <Form.Item label="状态">
-      <Select
-        v-model:value="query.status"
-        :options="[{ value: 0, label: '启用' }, { value: 1, label: '停用' }]"
-        placeholder="全部"
-        allow-clear
-        style="width: 100px"
-      />
-    </Form.Item>
-    <Form.Item>
-      <Space>
-        <Button type="primary" html-type="submit" data-testid="user-search">查询</Button>
-        <Button v-permission="'system:user:create'" data-testid="user-create" @click="openCreate">新增用户</Button>
-      </Space>
-    </Form.Item>
-  </Form>
-
-  <Table
-    :columns="columns"
-    :data-source="rows"
-    :loading="loading"
-    row-key="id"
-    size="middle"
-    :pagination="{ current: query.page, pageSize: query.size, total, showSizeChanger: true, showTotal: (t: number) => `共 ${t} 条` }"
-    @change="onTableChange"
-  >
-    <template #bodyCell="{ column, record }">
-      <template v-if="column.key === 'dept'">{{ deptNames.get(record.deptId) ?? record.deptId ?? '-' }}</template>
-      <template v-else-if="column.key === 'roles'">
-        <Tag v-for="role in record.roles" :key="role.id" :color="role.status === 0 ? 'blue' : 'default'">{{ role.name }}</Tag>
-        <span v-if="!record.roles.length" class="shi-muted">无</span>
-      </template>
-      <template v-else-if="column.key === 'status'">
-        <Tag :color="record.status === 0 ? 'success' : 'default'">{{ record.status === 0 ? '启用' : '停用' }}</Tag>
-        <Tag v-if="isLocked(record as UserResp)" color="warning">已锁定</Tag>
-        <Tag v-if="record.mustChangePassword" color="processing">待改密</Tag>
-      </template>
-      <template v-else-if="column.key === 'lastLoginAt'">{{ formatTime(record.lastLoginAt) }}</template>
-      <template v-else-if="column.key === 'action'">
-        <Space wrap :size="4">
-          <a v-permission="'system:user:update'" @click="openEdit(record as UserResp)">编辑</a>
-          <template v-if="!isSelf(record as UserResp)">
-            <a v-permission="'system:user:assign-role'" @click="openRoles(record as UserResp)">角色</a>
-            <a v-permission="'audit:history:view'" data-testid="user-history" @click="history = record as UserResp">变更历史</a>
-            <a v-permission="'system:user:reset-password'" @click="openReset(record as UserResp)">重置密码</a>
-            <Popconfirm :title="record.status === 0 ? '停用后该用户的在线会话立即失效,确认?' : '确认启用该用户?'" @confirm="toggleStatus(record as UserResp)">
-              <a v-permission="'system:user:status'">{{ record.status === 0 ? '停用' : '启用' }}</a>
-            </Popconfirm>
-            <a v-if="isLocked(record as UserResp)" v-permission="'system:user:update'" @click="unlock(record as UserResp)">解锁</a>
-            <Popconfirm title="确认让该用户的所有会话下线?" @confirm="forceLogout(record as UserResp)">
-              <a v-permission="'system:user:force-logout'">强制下线</a>
-            </Popconfirm>
-            <Popconfirm title="确认删除该用户?" @confirm="remove(record as UserResp)">
-              <a v-permission="'system:user:delete'" class="shi-danger">删除</a>
-            </Popconfirm>
-          </template>
-        </Space>
-      </template>
+  <TablePageLayout>
+    <template #search>
+      <Form :model="query" layout="inline" @finish="search">
+        <Form.Item label="关键字">
+          <Input v-model:value="query.keyword" placeholder="登录名 / 姓名 / 手机号" allow-clear :maxlength="64" />
+        </Form.Item>
+        <Form.Item label="部门">
+          <Select v-model:value="query.deptId" :options="deptOptions" placeholder="全部" allow-clear style="width: 180px" />
+        </Form.Item>
+        <Form.Item label="状态">
+          <Select
+            v-model:value="query.status"
+            :options="[{ value: 0, label: '启用' }, { value: 1, label: '停用' }]"
+            placeholder="全部"
+            allow-clear
+            style="width: 100px"
+          />
+        </Form.Item>
+        <Form.Item>
+          <Space :size="8">
+            <Button type="primary" html-type="submit" data-testid="user-search">查询</Button>
+            <Button @click="reset">重置</Button>
+          </Space>
+        </Form.Item>
+      </Form>
     </template>
-  </Table>
 
-  <Modal v-model:open="editOpen" :title="editing ? '编辑用户' : '新增用户'" :confirm-loading="saving" @ok="save">
+    <template #actions>
+      <Button v-permission="'system:user:create'" type="primary" data-testid="user-create" @click="openCreate">新增用户</Button>
+    </template>
+
+    <template #extra>
+      <Button type="text" title="刷新" :loading="loading" @click="load">
+        <template #icon><ReloadOutlined /></template>
+      </Button>
+    </template>
+
+    <Table
+      :columns="columns"
+      :data-source="rows"
+      :loading="loading"
+      row-key="id"
+      size="middle"
+      :pagination="tablePagination(query, total)"
+      @change="onTableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'dept'">{{ deptNames.get(record.deptId) ?? record.deptId ?? '-' }}</template>
+        <template v-else-if="column.key === 'roles'">
+          <Tag v-for="role in record.roles" :key="role.id" :color="role.status === 0 ? 'blue' : 'default'">{{ role.name }}</Tag>
+          <span v-if="!record.roles.length" class="shi-muted">无</span>
+        </template>
+        <template v-else-if="column.key === 'status'">
+          <Tag :color="record.status === 0 ? 'success' : 'default'">{{ record.status === 0 ? '启用' : '停用' }}</Tag>
+          <Tag v-if="isLocked(record as UserResp)" color="warning">已锁定</Tag>
+          <Tag v-if="record.mustChangePassword" color="processing">待改密</Tag>
+        </template>
+        <template v-else-if="column.key === 'lastLoginAt'">{{ formatTime(record.lastLoginAt) }}</template>
+        <template v-else-if="column.key === 'action'">
+          <Space wrap :size="4">
+            <a v-permission="'system:user:update'" @click="openEdit(record as UserResp)">编辑</a>
+            <template v-if="!isSelf(record as UserResp)">
+              <a v-permission="'system:user:assign-role'" @click="openRoles(record as UserResp)">角色</a>
+              <a v-permission="'audit:history:view'" data-testid="user-history" @click="history = record as UserResp">变更历史</a>
+              <a v-permission="'system:user:reset-password'" @click="openReset(record as UserResp)">重置密码</a>
+              <Popconfirm :title="record.status === 0 ? '停用后该用户的在线会话立即失效,确认?' : '确认启用该用户?'" @confirm="toggleStatus(record as UserResp)">
+                <a v-permission="'system:user:status'">{{ record.status === 0 ? '停用' : '启用' }}</a>
+              </Popconfirm>
+              <a v-if="isLocked(record as UserResp)" v-permission="'system:user:update'" @click="unlock(record as UserResp)">解锁</a>
+              <Popconfirm title="确认让该用户的所有会话下线?" @confirm="forceLogout(record as UserResp)">
+                <a v-permission="'system:user:force-logout'">强制下线</a>
+              </Popconfirm>
+              <Popconfirm title="确认删除该用户?" @confirm="remove(record as UserResp)">
+                <a v-permission="'system:user:delete'" class="shi-danger">删除</a>
+              </Popconfirm>
+            </template>
+          </Space>
+        </template>
+      </template>
+    </Table>
+  </TablePageLayout>
+
+  <Modal
+    v-model:open="editOpen"
+    :title="editing ? '编辑用户' : '新增用户'"
+    :confirm-loading="saving"
+    :width="640"
+    @ok="save"
+  >
+    <!-- 字段较多,改成两列:每行两个,备注独占一行,弹窗不用再上下滚动 -->
     <Form :model="form" layout="vertical">
-      <Form.Item label="登录名" required>
-        <Input v-model:value="form.username" :disabled="!!editing" placeholder="登录名" :maxlength="64" />
-      </Form.Item>
-      <Form.Item v-if="!editing" label="初始密码" required extra="用户首次登录时必须修改">
-        <Input.Password v-model:value="form.password" placeholder="初始密码" :maxlength="128" autocomplete="new-password" />
-      </Form.Item>
-      <Form.Item label="姓名" required>
-        <Input v-model:value="form.nickname" placeholder="姓名" :maxlength="64" />
-      </Form.Item>
-      <Form.Item label="部门" required>
-        <Select v-model:value="form.deptId" :options="deptOptions" placeholder="选择部门" />
-      </Form.Item>
-      <Form.Item v-if="!editing" label="角色">
-        <Select v-model:value="form.roleIds" mode="multiple" :options="roleSelectOptions" placeholder="可稍后再分配" />
-      </Form.Item>
-      <Form.Item v-if="editing && auth.has('data:unmask')">
-        <a data-testid="user-reveal" :class="{ 'shi-muted': revealing }" @click="reveal">查看邮箱和手机号明文(将记入审计)</a>
-      </Form.Item>
-      <Form.Item label="邮箱"><Input v-model:value="form.email" placeholder="邮箱" :maxlength="128" /></Form.Item>
-      <Form.Item label="手机号"><Input v-model:value="form.mobile" placeholder="手机号" :maxlength="32" /></Form.Item>
-      <Form.Item label="备注"><Input v-model:value="form.remark" placeholder="备注" :maxlength="255" /></Form.Item>
+      <Row :gutter="16">
+        <Col :span="12">
+          <Form.Item label="登录名" required>
+            <Input v-model:value="form.username" :disabled="!!editing" placeholder="登录名" :maxlength="64" />
+          </Form.Item>
+        </Col>
+        <Col :span="12">
+          <Form.Item label="姓名" required>
+            <Input v-model:value="form.nickname" placeholder="姓名" :maxlength="64" />
+          </Form.Item>
+        </Col>
+
+        <Col v-if="!editing" :span="12">
+          <Form.Item label="初始密码" required extra="首次登录须修改">
+            <Input.Password v-model:value="form.password" placeholder="初始密码" :maxlength="128" autocomplete="new-password" />
+          </Form.Item>
+        </Col>
+        <!-- 编辑态这一格放"查看明文":它揭开的正是下面两个联系方式字段 -->
+        <Col v-else-if="auth.has('data:unmask')" :span="12">
+          <Form.Item label="联系方式">
+            <a data-testid="user-reveal" :class="{ 'shi-muted': revealing }" @click="reveal">查看明文(记入审计)</a>
+          </Form.Item>
+        </Col>
+        <!-- 上面两格都不出现时,部门独占一行,避免左边空出半格 -->
+        <Col :span="editing && !auth.has('data:unmask') ? 24 : 12">
+          <Form.Item label="部门" required>
+            <Select v-model:value="form.deptId" :options="deptOptions" placeholder="选择部门" />
+          </Form.Item>
+        </Col>
+
+        <Col v-if="!editing" :span="24">
+          <Form.Item label="角色">
+            <Select v-model:value="form.roleIds" mode="multiple" :options="roleSelectOptions" placeholder="可稍后再分配" />
+          </Form.Item>
+        </Col>
+
+        <Col :span="12">
+          <Form.Item label="邮箱"><Input v-model:value="form.email" placeholder="邮箱" :maxlength="128" /></Form.Item>
+        </Col>
+        <Col :span="12">
+          <Form.Item label="手机号"><Input v-model:value="form.mobile" placeholder="手机号" :maxlength="32" /></Form.Item>
+        </Col>
+        <Col :span="24">
+          <Form.Item label="备注"><Input v-model:value="form.remark" placeholder="备注" :maxlength="255" /></Form.Item>
+        </Col>
+      </Row>
     </Form>
   </Modal>
 
@@ -394,16 +451,13 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.shi-toolbar {
-  margin-bottom: 16px;
-  row-gap: 8px;
-}
+/* 卡片、表格区域的样式统一由 style/shi.css 的「列表页」一节提供,页面内只放局部补充 */
 .shi-muted {
-  color: #999;
+  color: var(--shi-text-muted);
 }
 .shi-hint {
   margin-top: 8px;
-  color: #888;
+  color: var(--shi-text-muted);
   font-size: 12px;
 }
 .shi-danger {

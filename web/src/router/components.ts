@@ -1,23 +1,48 @@
 import type { Component } from 'vue'
 
 /**
- * 菜单的 component 字段 → 页面组件。菜单表(sys_menu)决定"有哪些页面、在什么路径、谁能看到",
- * 页面本身是前端代码,所以这里是两者之间唯一的对照表。
+ * 菜单的 component 字段就是页面文件在 `src/views/` 下的真实相对路径(去掉 `.vue`):
  *
- * 新增页面:在 views/ 里加组件,在这里登记一个键(与菜单的 component 一致),
- * 再由平台管理员在菜单管理里新增指向它的菜单。菜单指向了这里没有登记的组件时,该菜单既不进侧栏也没有路由
- * (例如后端先发布了菜单、前端还没上线对应页面)。
+ *   component = system/user/index  →  src/views/system/user/index.vue
+ *
+ * 约定:
+ * - 业务页面放 `src/views/<模块>/<页面>/index.vue`,目录名与菜单里填的 component 一致;
+ * - 应用自带页面(登录、改密、概览、403/404)在 `src/views/` 根下,由 router/index.ts 静态注册,不走这张表。
+ *
+ * 用 `import.meta.glob` 在构建期收集 views 下所有页面(每个页面仍是独立 chunk),
+ * 所以路径拼错的表现是"菜单不进侧栏、也没有路由",而不是运行时白屏。
+ * component 来自数据库,这里还要挡住 `..`、绝对路径这类越权取值。
  */
-export const viewComponents: Record<string, () => Promise<{ default: Component }>> = {
-  'system/user/index': () => import('@/views/UserListView.vue'),
-  'system/role/index': () => import('@/views/RoleListView.vue'),
-  'system/dept/index': () => import('@/views/DeptListView.vue'),
-  'system/dict/index': () => import('@/views/DictListView.vue'),
-  'system/config/index': () => import('@/views/ConfigListView.vue'),
-  'system/menu/index': () => import('@/views/MenuListView.vue'),
-  'system/tenant/index': () => import('@/views/TenantListView.vue'),
-  'system/tenant-package/index': () => import('@/views/TenantPackageListView.vue'),
-  'system/security-check/index': () => import('@/views/SecurityCheckView.vue'),
-  'audit/operate-log/index': () => import('@/views/OperateLogView.vue'),
-  'audit/login-log/index': () => import('@/views/LoginLogView.vue'),
+type ViewLoader = () => Promise<{ default: Component }>
+
+const modules = import.meta.glob('../views/**/*.vue')
+
+/** 路径 → loader。key 形如 system/user/index。 */
+const views = new Map<string, ViewLoader>()
+for (const [path, loader] of Object.entries(modules)) {
+  const key = path.replace(/^\.\.\/views\//, '').replace(/\.vue$/, '')
+  views.set(key, loader as ViewLoader)
+}
+
+/** 把菜单里的 component 规范化成查找用的键;不合法返回 null。 */
+export function normalizeViewPath(component: string): string | null {
+  const key = component.trim().replace(/\\/g, '/').replace(/^\/+/, '').replace(/\.vue$/i, '')
+  if (!key || key.split('/').some((part) => part === '' || part === '.' || part === '..')) return null
+  return key
+}
+
+/** 取页面组件的懒加载函数;找不到对应文件时返回 undefined(菜单会被当作不可路由)。 */
+export function resolveView(component: string): ViewLoader | undefined {
+  const key = normalizeViewPath(component)
+  return key ? views.get(key) : undefined
+}
+
+/** 菜单里的 component 是否有对应页面文件。 */
+export function hasView(component: string): boolean {
+  return resolveView(component) !== undefined
+}
+
+/** 已收集到的页面路径(排查"为什么菜单不显示"时用得上)。 */
+export function viewPaths(): string[] {
+  return [...views.keys()].sort()
 }

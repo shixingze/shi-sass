@@ -23,6 +23,7 @@ interface State {
 function backend(state: State) {
   return fakeBackend({
     'GET /api/v1/auth/csrf': () => null,
+    'GET /api/v1/auth/tenants': () => [{ code: 'platform', name: '平台' }],
     'GET /api/v1/auth/me': () => state.me ?? fail(401, ErrorCodes.UNAUTHORIZED, '未登录'),
     'POST /api/v1/auth/login': () => {
       if (state.loginError) return fail(401, ErrorCodes.LOGIN_FAILED, '租户、用户名或密码错误')
@@ -58,13 +59,30 @@ function typeInto(host: HTMLElement, label: string, value: string) {
   input!.dispatchEvent(new Event('input', { bubbles: true }))
 }
 
+/**
+ * 提交当前页面的表单:登录页的"登录"是普通按钮(不是 form 的 submit),直接点它;
+ * 其他页面(如修改密码)用的是 Form 的 @finish,派发 submit 事件即可。
+ */
 function submitForm(host: HTMLElement) {
+  const loginButton = host.querySelector<HTMLButtonElement>('[data-testid="login-submit"]')
+  if (loginButton) {
+    loginButton.click()
+    return
+  }
   const form = host.querySelector('form')
   expect(form, '页面上找不到表单').not.toBeNull()
   form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
 }
 
-afterEach(unmountApp)
+afterEach(() => {
+  unmountApp()
+  // 登录页会从 localStorage 恢复"记住的租户",测试之间要清干净
+  try {
+    localStorage.clear()
+  } catch {
+    /* ignore */
+  }
+})
 
 describe('authentication guard', () => {
   it('sends anonymous users to the login page and remembers where they were going', async () => {
@@ -82,7 +100,6 @@ describe('authentication guard', () => {
     const { router, host } = mountApp('/system/depts')
     await settle(router)
 
-    typeInto(host, '租户编码', ' platform ')
     typeInto(host, '用户名', 'admin')
     typeInto(host, '密码', 'Str0ng-Passw0rd')
     submitForm(host)
@@ -103,7 +120,6 @@ describe('authentication guard', () => {
     const { router, host } = mountApp('/login')
     await settle(router)
 
-    typeInto(host, '租户编码', 'platform')
     typeInto(host, '用户名', 'admin')
     typeInto(host, '密码', 'wrong-password')
     submitForm(host)
@@ -119,13 +135,39 @@ describe('authentication guard', () => {
     const { router, host } = mountApp('/login?redirect=//evil.example')
     await settle(router)
 
-    typeInto(host, '租户编码', 'platform')
     typeInto(host, '用户名', 'admin')
     typeInto(host, '密码', 'Str0ng-Passw0rd')
     submitForm(host)
     await settle(router)
 
     expect(router.currentRoute.value.path).toBe('/dashboard')
+  })
+
+  it('drops the previous account\'s tabs after logging in again', async () => {
+    // 先用有角色管理权限的账号打开一个页面,留下"角色管理"标签
+    const state: State = { me: me(['system:role:list']) }
+    const api = backend(state)
+    const { router, host } = mountApp('/system/roles')
+    await settle(router)
+    expect(host.textContent).toContain('角色管理')
+
+    // 退出登录,再用另一个(只有概览的)账号登录
+    host.querySelector<HTMLButtonElement>('[data-testid="user-area"]')!.click()
+    await settle(router)
+    host.querySelector<HTMLButtonElement>('[data-testid="logout"]')!.click()
+    await settle(router)
+    expect(router.currentRoute.value.path).toBe('/login')
+
+    state.loginResult = me([])
+    typeInto(host, '用户名', 'other')
+    typeInto(host, '密码', 'Str0ng-Passw0rd')
+    submitForm(host)
+    await settle(router)
+
+    expect(api.called('POST', '/api/v1/auth/login')).toHaveLength(1)
+    expect(router.currentRoute.value.path).toBe('/dashboard')
+    // 标签栏里不该再有上一个账号打开过的页面
+    expect([...host.querySelectorAll('.shi-tab')].map((t) => t.textContent)).not.toContain('角色管理')
   })
 
   it('keeps users who must change their password on the change-password page', async () => {
@@ -171,6 +213,8 @@ describe('authentication guard', () => {
     const { router, host } = mountApp('/dashboard')
     await settle(router)
 
+    host.querySelector<HTMLButtonElement>('[data-testid="user-area"]')!.click()
+    await settle(router)
     host.querySelector<HTMLButtonElement>('[data-testid="logout"]')!.click()
     await settle(router)
 
@@ -215,14 +259,16 @@ describe('permissions in the UI', () => {
     backend({ me: me(['system:dept:list']), depts: [dept] })
     const { router, host } = mountApp('/system/depts')
     await settle(router)
-    expect(host.querySelector<HTMLElement>('.shi-dept-form')!.style.display).toBe('none') // 没有 system:dept:create
+    expect(host.querySelector<HTMLElement>('[data-testid="dept-create"]')!.style.display).toBe('none') // 没有 system:dept:create
+    expect(host.querySelector<HTMLElement>('[data-testid="dept-add-child"]')!.style.display).toBe('none')
   })
 
   it('v-permission shows write controls when the permission is granted', async () => {
     backend({ me: me(['system:dept:list', 'system:dept:create']), depts: [dept] })
     const { router, host } = mountApp('/system/depts')
     await settle(router)
-    expect(host.querySelector<HTMLElement>('.shi-dept-form')!.style.display).toBe('')
+    expect(host.querySelector<HTMLElement>('[data-testid="dept-create"]')!.style.display).toBe('')
+    expect(host.querySelector<HTMLElement>('[data-testid="dept-add-child"]')!.style.display).toBe('')
   })
 
   it('redirects / to the dashboard and renders unknown paths as 404', async () => {

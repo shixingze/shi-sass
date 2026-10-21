@@ -56,5 +56,5 @@ export const useGlobalSpinStore = defineStore('globalSpin', () => {
     hint.value = ''
   }
 
-  return { spinning, percent, show, updatePercent, close }
+  return { spinning, percent, hint, show, updatePercent, close }
 })

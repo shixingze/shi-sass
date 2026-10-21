@@ -1,13 +1,14 @@
 package com.shi.saas.module.system.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.shi.saas.framework.job.JobContext;
+import com.shi.saas.framework.job.JobHandler;
 import com.shi.saas.framework.security.PermissionVersionService;
 import com.shi.saas.module.system.entity.SysTenant;
 import com.shi.saas.module.system.mapper.SysTenantMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -20,14 +21,17 @@ import java.util.List;
  * <p>过期是时间推移,没有事件可以触发,所以定时扫描:找出刚过期(到期时间落在回看窗口内)的启用租户,
  * 对每个租户推进一次租户权限版本——在线用户下次请求重载权限时,{@code UserPrincipalRefresher} 发现租户已过期,会话随即结束。
  * <ul>
- *   <li>延迟上限 = 扫描间隔 + 一次请求:默认每分钟扫描;</li>
- *   <li>同一次到期只推进一次(Redis 标记,多实例或窗口重叠不会重复);到期时间被修改后是新的一次到期,会重新推进;</li>
+ *   <li>延迟上限 = 扫描间隔 + 一次请求:内置任务默认每分钟扫描,可在「定时任务」里修改;</li>
+ *   <li>多实例只有一个节点扫描(任务执行器的分布式锁);</li>
+ *   <li>同一次到期只推进一次(Redis 标记,锁失效或窗口重叠也不会重复);到期时间被修改后是新的一次到期,会重新推进;</li>
  *   <li>回看窗口只用来补偿服务停机期间错过的到期,超出窗口的租户在登录处已被拒绝,在线会话也早已超时。</li>
  * </ul>
- * 配置:{@code shi.tenant.expiry-sweep.cron}(设为 {@code -} 关闭定时执行)、{@code shi.tenant.expiry-sweep.lookback}。
+ * 配置:{@code shi.tenant.expiry-sweep.lookback}(默认 {@code PT24H})。触发周期由内置任务「租户到期扫描」的 cron 决定。
  */
 @Component
-public class TenantExpirySweeper {
+public class TenantExpirySweeper implements JobHandler {
+
+    static final String NAME = "tenant.expiry-sweep";
 
     private static final Logger log = LoggerFactory.getLogger(TenantExpirySweeper.class);
 
@@ -42,16 +46,21 @@ public class TenantExpirySweeper {
         this.lookback = lookback;
     }
 
-    @Scheduled(cron = "${shi.tenant.expiry-sweep.cron:0 * * * * *}")
-    public void scheduledSweep() {
-        try {
-            int expired = sweep();
-            if (expired > 0) {
-                log.info("租户到期:已使 {} 个租户的在线会话失效", expired);
-            }
-        } catch (RuntimeException e) {
-            // 下一轮会重试;不能让异常终止调度
-            log.warn("租户到期扫描失败,下一轮重试", e);
+    @Override
+    public String name() {
+        return NAME;
+    }
+
+    @Override
+    public String description() {
+        return "租户到期后使其在线会话失效";
+    }
+
+    @Override
+    public void execute(JobContext context) {
+        int expired = sweep();
+        if (expired > 0) {
+            log.info("租户到期:已使 {} 个租户的在线会话失效", expired);
         }
     }
 

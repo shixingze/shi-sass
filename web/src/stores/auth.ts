@@ -1,6 +1,7 @@
 import { api, ApiError, ErrorCodes, type ChangePasswordReq, type LoginReq, type MeResp } from '@/api'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { useTabsStore } from './tabs'
 
 /**
  * 登录态。会话本身在 httpOnly Cookie 里(JS 读不到),这里只保存 /auth/me 返回的展示信息;
@@ -50,6 +51,8 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function login(req: LoginReq): Promise<MeResp> {
+    // 换账号或换租户登录时,上一个人留下的标签页必须清掉,否则会看到自己无权访问的菜单
+    useTabsStore().reset()
     me.value = await api.auth.login(req)
     loaded.value = true
     return me.value
@@ -60,6 +63,7 @@ export const useAuthStore = defineStore('auth', () => {
       await api.auth.logout()
     } finally {
       me.value = null
+      useTabsStore().reset()
     }
   }
 
@@ -72,6 +76,7 @@ export const useAuthStore = defineStore('auth', () => {
   function clear() {
     me.value = null
     loaded.value = true
+    useTabsStore().reset()
   }
 
   function has(permission: string | undefined): boolean {

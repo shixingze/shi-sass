@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>shi-saas</title>
+    <script>
+      // 在首屏样式生效前恢复白天/夜晚:深色用户刷新时不会先闪一下白屏。
+      // 这里只读 mode,主色等变量由 stores/theme 在 Vue 启动后写入。
+      try {
+        var saved = JSON.parse(localStorage.getItem('shi.theme.v1') || '{}');
+        if (saved && saved.mode === 'dark') document.documentElement.dataset.theme = 'dark';
+      } catch (e) {
+        /* 忽略:localStorage 不可用时按白天处理 */
+      }
+    </script>
     <style>
       /* ── Static-loading 骨架 ─────────────────────────────────────────────── */
       /* 由 App.vue 的 useStaticLoadingStore 接管显示/隐藏。                    */
@@ -84,6 +94,19 @@
         0%   { stroke-dashoffset: 163.36; }
         50%  { stroke-dashoffset: 40.84; }
         100% { stroke-dashoffset: 163.36; }
+      }
+
+      /* 夜晚模式下骨架也换成深色,避免刷新瞬间的白闪 */
+      html[data-theme='dark'] #static-loading {
+        background: #0b0d10;
+      }
+      html[data-theme='dark'] #static-loading .sl-logo,
+      html[data-theme='dark'] #static-loading .sl-label,
+      html[data-theme='dark'] #static-loading .sl-tip {
+        color: rgba(255, 255, 255, 0.55);
+      }
+      html[data-theme='dark'] body {
+        background: #0b0d10;
       }
     </style>
   </head>

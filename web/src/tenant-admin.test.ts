@@ -185,6 +185,108 @@ describe('menu management', () => {
     expect(body).toMatchObject({ parentId: '1001', name: '导出', type: 3, permission: 'system:user:export' })
     expect(body).not.toHaveProperty('path')
   })
+
+  it('switches type with a solid button group and creates a button by picking its menu', async () => {
+    const api = backend()
+    const { router, host } = mountApp('/system/menus')
+    await settle(router)
+
+    host.querySelector<HTMLElement>('[data-testid="menu-create"]')!.click()
+    await settle(router)
+
+    // 类型是实底按钮组,三种类型都在
+    const segments = [...document.body.querySelectorAll<HTMLElement>('[data-testid="menu-type"] .ant-radio-button-wrapper')]
+    expect(segments.map((s) => s.textContent?.trim())).toEqual(['目录', '菜单', '按钮'])
+
+    segments[2]!.click() // 按钮
+    await settle(router)
+
+    // 选了按钮之后,原来选的「顶级(无上级)」被清掉,上级只能选菜单(目录、根节点都不能挂按钮)
+    expect(document.body.querySelector('.ant-modal .ant-select-selection-item')).toBeNull()
+    const select = document.body.querySelector<HTMLElement>('.ant-modal .ant-select-selector')!
+    select.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    await settle(router)
+    const optionLabels = [...document.body.querySelectorAll<HTMLElement>('.ant-select-item-option')].map((o) => o.textContent?.trim())
+    expect(optionLabels).toEqual(['用户管理'])
+    document.body.querySelector<HTMLElement>('.ant-select-item-option')!.click()
+    await settle(router)
+
+    const inputs = [...document.body.querySelectorAll<HTMLInputElement>('.ant-modal input.ant-input')]
+    typeInto(inputs[0]!, '导出')
+    typeInto(inputs[1]!, 'system:user:export')
+    document.body.querySelector<HTMLElement>('.ant-modal .ant-btn-primary')!.click()
+    await settle(router)
+
+    expect(api.called('POST', '/api/v1/system/menus')[0]?.body).toMatchObject({
+      parentId: '1001', name: '导出', type: 3, permission: 'system:user:export',
+    })
+  })
+
+  it('warns when the component path has no page file behind it', async () => {
+    backend()
+    const { router, host } = mountApp('/system/menus')
+    await settle(router)
+
+    host.querySelector<HTMLElement>('[data-testid="menu-create"]')!.click()
+    await settle(router)
+
+    const inputs = [...document.body.querySelectorAll<HTMLInputElement>('.ant-modal input.ant-input')]
+    typeInto(inputs[0]!, '组织架构')
+    typeInto(inputs[1]!, 'hr:org:list')
+    typeInto(inputs[2]!, '/hr/org')
+    typeInto(inputs[3]!, 'hr/org/index') // 前端还没有这个文件
+    await settle(router)
+    expect(document.body.querySelector('.ant-modal')!.textContent).toContain('前端没有这个文件')
+
+    typeInto(inputs[3]!, 'system/user/index') // 真实存在的页面
+    await settle(router)
+    expect(document.body.querySelector('.ant-modal')!.textContent).not.toContain('前端没有这个文件')
+  })
+
+  it('picks an icon from the Ant Design icon library instead of typing a name', async () => {
+    const api = backend()
+    const { router, host } = mountApp('/system/menus')
+    await settle(router)
+
+    host.querySelector<HTMLElement>('[data-testid="menu-create"]')!.click()
+    await settle(router)
+
+    document.body.querySelector<HTMLElement>('[data-testid="icon-trigger"]')!.click()
+    await settle(router)
+    await settle(router) // 图标库是动态 import,多等一拍
+
+    const cells = [...document.body.querySelectorAll<HTMLElement>('.shi-icon-cell')]
+    expect(cells.length).toBeGreaterThan(100) // 线框风格的图标全在里面
+    const target = cells.find((c) => c.getAttribute('title') === 'AppstoreOutlined')
+    expect(target, '图标面板里找不到 AppstoreOutlined').toBeDefined()
+    target!.click()
+    await settle(router)
+
+    expect(document.body.querySelector<HTMLInputElement>('[data-testid="icon-trigger"]')!.value).toBe('AppstoreOutlined')
+
+    const inputs = [...document.body.querySelectorAll<HTMLInputElement>('.ant-modal input.ant-input')]
+    typeInto(inputs[0]!, '图标测试')
+    typeInto(inputs[1]!, 'system:icon:test')
+    typeInto(inputs[2]!, '/icon-test')
+    document.body.querySelector<HTMLElement>('.ant-modal .ant-btn-primary')!.click()
+    await settle(router)
+
+    expect(api.called('POST', '/api/v1/system/menus')[0]?.body).toMatchObject({ icon: 'AppstoreOutlined' })
+  })
+
+  it('asks for a permission identifier instead of a route when the type is a button', async () => {
+    backend()
+    const { router, host } = mountApp('/system/menus')
+    await settle(router)
+
+    host.querySelectorAll<HTMLElement>('[data-testid="menu-add-child"]')[1]!.click() // 用户管理(菜单)
+    await settle(router)
+
+    const modal = document.body.querySelector<HTMLElement>('.ant-modal')!
+    expect(modal.textContent).not.toContain('路由路径')
+    expect(modal.textContent).not.toContain('组件路径')
+    expect(modal.textContent).toContain('按钮只能挂在菜单下')
+  })
 })
 
 describe('reset tenant admin password', () => {

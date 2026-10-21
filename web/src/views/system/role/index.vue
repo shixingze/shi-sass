@@ -2,10 +2,13 @@
 import { api } from '@/api'
 import type { DeptResp, MenuNodeResp, RoleResp } from '@/api'
 import { Alert, Button, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tag, Tree, message } from 'ant-design-vue'
+import { ReloadOutlined } from '@ant-design/icons-vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import AuditHistoryDrawer from '@/components/AuditHistoryDrawer.vue'
 import { DATA_SCOPE_LABELS } from '@/utils/format'
+import TablePageLayout from '@/components/TablePageLayout.vue'
 import { reportError } from '@/utils/report'
+import { tablePagination } from '@/utils/table'
 
 
 const rows = ref<RoleResp[]>([])
@@ -34,6 +37,12 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+/** 清空搜索条件并回到第一页 */
+function reset() {
+  query.keyword = ''
+  search()
 }
 
 function search() {
@@ -230,47 +239,61 @@ onMounted(load)
 </script>
 
 <template>
-  <Form :model="query" layout="inline" class="shi-toolbar" @finish="search">
-    <Form.Item label="关键字">
-      <Input v-model:value="query.keyword" placeholder="编码 / 名称" allow-clear :maxlength="64" />
-    </Form.Item>
-    <Form.Item>
-      <Space>
-        <Button type="primary" html-type="submit" data-testid="role-search">查询</Button>
-        <Button v-permission="'system:role:create'" data-testid="role-create" @click="openCreate">新增角色</Button>
-      </Space>
-    </Form.Item>
-  </Form>
-
-  <Table
-    :columns="columns"
-    :data-source="rows"
-    :loading="loading"
-    row-key="id"
-    size="middle"
-    :pagination="{ current: query.page, pageSize: query.size, total, showSizeChanger: true, showTotal: (t: number) => `共 ${t} 条` }"
-    @change="onTableChange"
-  >
-    <template #bodyCell="{ column, record }">
-      <template v-if="column.key === 'type'">
-        <Tag :color="record.type === 1 ? 'purple' : 'default'">{{ record.type === 1 ? '内置' : '自定义' }}</Tag>
-      </template>
-      <template v-else-if="column.key === 'dataScope'">{{ DATA_SCOPE_LABELS[record.dataScope] ?? record.dataScope }}</template>
-      <template v-else-if="column.key === 'status'">
-        <Tag :color="record.status === 0 ? 'success' : 'default'">{{ record.status === 0 ? '启用' : '停用' }}</Tag>
-      </template>
-      <template v-else-if="column.key === 'action'">
-        <Space :size="8">
-          <a v-permission="'system:role:update'" @click="openEdit(record as RoleResp)">编辑</a>
-          <a v-permission="'system:role:assign-menu'" data-testid="role-grant" @click="openGrant(record as RoleResp)">授权</a>
-          <a v-permission="'audit:history:view'" data-testid="role-history" @click="history = record as RoleResp">变更历史</a>
-          <Popconfirm v-if="record.type !== 1" title="确认删除该角色?" @confirm="remove(record as RoleResp)">
-            <a v-permission="'system:role:delete'" class="shi-danger">删除</a>
-          </Popconfirm>
-        </Space>
-      </template>
+  <TablePageLayout>
+    <template #search>
+      <Form :model="query" layout="inline" @finish="search">
+        <Form.Item label="关键字">
+          <Input v-model:value="query.keyword" placeholder="编码 / 名称" allow-clear :maxlength="64" />
+        </Form.Item>
+        <Form.Item>
+          <Space :size="8">
+            <Button type="primary" html-type="submit" data-testid="role-search">查询</Button>
+            <Button @click="reset">重置</Button>
+          </Space>
+        </Form.Item>
+      </Form>
     </template>
-  </Table>
+
+    <template #actions>
+      <Button v-permission="'system:role:create'" type="primary" data-testid="role-create" @click="openCreate">新增角色</Button>
+    </template>
+
+    <template #extra>
+      <Button type="text" title="刷新" :loading="loading" @click="load">
+        <template #icon><ReloadOutlined /></template>
+      </Button>
+    </template>
+
+    <Table
+      :columns="columns"
+      :data-source="rows"
+      :loading="loading"
+      row-key="id"
+      size="middle"
+      :pagination="tablePagination(query, total)"
+      @change="onTableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'type'">
+          <Tag :color="record.type === 1 ? 'purple' : 'default'">{{ record.type === 1 ? '内置' : '自定义' }}</Tag>
+        </template>
+        <template v-else-if="column.key === 'dataScope'">{{ DATA_SCOPE_LABELS[record.dataScope] ?? record.dataScope }}</template>
+        <template v-else-if="column.key === 'status'">
+          <Tag :color="record.status === 0 ? 'success' : 'default'">{{ record.status === 0 ? '启用' : '停用' }}</Tag>
+        </template>
+        <template v-else-if="column.key === 'action'">
+          <Space :size="8">
+            <a v-permission="'system:role:update'" @click="openEdit(record as RoleResp)">编辑</a>
+            <a v-permission="'system:role:assign-menu'" data-testid="role-grant" @click="openGrant(record as RoleResp)">授权</a>
+            <a v-permission="'audit:history:view'" data-testid="role-history" @click="history = record as RoleResp">变更历史</a>
+            <Popconfirm v-if="record.type !== 1" title="确认删除该角色?" @confirm="remove(record as RoleResp)">
+              <a v-permission="'system:role:delete'" class="shi-danger">删除</a>
+            </Popconfirm>
+          </Space>
+        </template>
+      </template>
+    </Table>
+  </TablePageLayout>
 
   <Modal v-model:open="editOpen" :title="editing ? '编辑角色' : '新增角色'" :confirm-loading="saving" @ok="save">
     <Form :model="form" layout="vertical">
@@ -350,10 +373,6 @@ onMounted(load)
 </template>
 
 <style scoped>
-.shi-toolbar {
-  margin-bottom: 16px;
-  row-gap: 8px;
-}
 .shi-danger {
   color: #ff4d4f;
 }

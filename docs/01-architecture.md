@@ -272,8 +272,68 @@ public interface UserConvert {
 | 缓存 | Redis 键统一前缀 `shi:{tenantId}:...`,封装工具类,禁止手写键 |
 | 文件 | 存储路径 `/{tenantId}/...` |
 | 唯一约束 | 凡租户内唯一的字段,唯一索引一律包含 `tenant_id` |
-| 异步/定时 | `TaskDecorator` 传递租户上下文;定时任务必须显式 `TenantUtils.execute(tenantId, ...)` |
+| 异步/定时 | `TaskDecorator` 传递租户上下文;定时任务统一经 `JobRunner` 执行(分布式锁 + 异常隔离),访问租户表时用 `JobRunner.runForTenants` 显式指定租户(见 5.2.1) |
 | 日志 | `tenantId`、`userId`、`traceId` 写入 MDC |
+
+#### 5.2.1 定时任务
+
+选型:Spring `TaskScheduler` 负责触发 + ShedLock(Redis)负责多实例互斥,不引入 Quartz / XXL-JOB 等独立调度系统。任务定义保存在数据库(`sys_job`),平台管理员在「系统管理 > 定时任务」里维护;调度与执行的核心在 `shi-framework`,不依赖具体的表;扩展项目不使用系统模块时,实现自己的 `JobStore` 即可复用。业务代码只依赖 `JobHandler` / `JobRunner`,将来换调度实现不影响任务本身。
+
+**三层结构**
+
+| 层 | 位置 | 职责 |
+|---|---|---|
+| `JobRunner` | shi-framework | 按任务名加分布式锁执行;异常只记日志不外溢;`runForTenants` 逐租户设置租户上下文 |
+| `JobHandler` / `JobHandlerRegistry` | shi-framework | 任务的"代码"。实现接口并声明为 Bean 即自动注册,名称重复启动失败 |
+| `JobScheduler` / `JobExecutor` | shi-framework | 把 `JobStore` 里启用的任务注册到调度线程池并定期同步;加锁、调用处理器、记录结果。与存储无关 |
+| `JobStore`(接口) | shi-framework | 任务的存储 SPI:读取任务、记录执行开始与结束。没有实现时调度器不工作(同 `AuditSink` 的分工) |
+| `MybatisJobStore`、`JobService`、`JobController`、实体与迁移 | shi-module-system | `JobStore` 的数据库实现(`sys_job` / `sys_job_log`);任务的增删改查、启停、手动执行与管理接口 |
+
+**安全约定:任务只能按名字引用已注册的处理器。** 界面和数据库里没有"类名 + 方法名"这类字段,管理员只能选择、不能指定任意代码执行——否则任务管理就成了远程代码执行入口。处理器创建任务后不可更换。
+
+**接入新任务**
+
+```java
+@Component
+public class ExportCleanupHandler implements JobHandler {
+    public String name() { return "export.cleanup"; }           // 全局唯一,建议 模块.动作
+    public String description() { return "清理过期的导出文件"; }  // 界面下拉框里显示
+    public void validateParams(String params) { /* 保存时校验,不合法抛 IllegalArgumentException */ }
+    public void execute(JobContext ctx) { /* ctx.params() 是界面填写的参数 */ }
+}
+```
+
+然后在界面新增任务选择该处理器、填 cron 即可。要出厂即带任务,在迁移脚本里往 `sys_job` 插一行(`builtin = 1` 的任务不可删除)。处理器运行在调度线程里,**没有租户上下文**:访问租户表须自己用 `TenantContext.runAs(tenantId, ...)`。
+
+**运行机制**
+
+- **多实例**:每个节点都注册全部启用的任务;触发时按 `job:{任务ID}` 加锁,同一时刻全集群只有一个节点执行,拿不到锁的节点静默跳过(不写日志)。
+- **配置生效**:每 30 秒(`shi.job.scheduler.sync-interval`)对照库里的任务重新同步,新增、改 cron/参数、停用、删除最迟一个周期内在所有节点生效;本节点上的修改立即同步。
+- **锁时长**:`lock_at_most_seconds`(10–3600,默认 300)是节点宕机时锁的兜底释放时间,须大于任务最长正常耗时,正常结束立即释放。定时触发另有 5 秒的最短持有时间,吸收节点间时钟偏差(否则"慢"的节点会在任务跑完后把同一个 cron 时刻再触发一次),因此同一个任务最短每 5 秒执行一次。手动执行没有该下限。
+- **cron**:6 位(秒 分 时 日 月 周),按 `shi.job.timezone` 解释,默认 `UTC`,与全项目的 UTC 约定一致;界面会显示当前时区。
+- **手动执行**:异步执行,即使任务已停用也可以;任务正在执行时拒绝(409)。结果在执行日志里看。
+- **异常隔离**:处理器异常(含 Redis 不可用)记为本次失败,不终止调度,下次照常触发。
+- **幂等**:仍应让任务本身尽量幂等(锁失效、手动与定时重叠等边界情况)。
+
+**数据与日志**
+
+- `sys_job`、`sys_job_log` 是**全局表**(已加入租户隔离的忽略清单),任务由平台统一管理,租户管理员看不到。权限点以 `system:job:` 开头,属于平台专属功能,任何租户套餐都不能包含(`PlatformGuard`)。
+- 执行日志记录:触发方式(定时/手动)、结果(运行中/成功/失败)、耗时、执行节点、失败原因、手动触发人。`sys_job` 上冗余最近一次执行的时间、结果、耗时,用于列表展示。
+- 管理操作(新增、修改、启停、删除、立即执行)走审计;定时触发本身不进审计,只记执行日志。
+- 内置任务(`builtin = 1`)可修改 cron、参数、启停,不可删除:
+  - `tenant.expiry-sweep` 租户到期扫描,每分钟一次(见文档 09 第 6.1 节);
+  - `job.log-cleanup` 任务日志清理,每天 03:30,参数为保留天数(默认 30);同时把停在"运行中"超过 1 小时的残留记录结束(执行节点宕机时没有机会写结束状态)。
+
+**配置项**
+
+| 配置 | 默认 | 说明 |
+|---|---|---|
+| `shi.job.scheduler.enabled` | `true` | `false` 则本节点不自动调度(手动执行仍可用),测试和只读节点使用 |
+| `shi.job.scheduler.sync-interval` | `PT30S` | 其他节点上的任务变更多久内生效 |
+| `shi.job.timezone` | `UTC` | cron 解释所用的时区 |
+| `spring.task.scheduling.pool.size` | `4` | 调度线程池大小(框架默认值) |
+
+**不在范围内**:任务分片、跨任务依赖编排、失败自动重试、租户级任务。需要时再评估是否换用 XXL-JOB / PowerJob;`JobHandler` 接口不依赖调度实现,迁移成本只在调度层。
 
 ### 5.3 平台管理员
 
@@ -542,10 +602,10 @@ web/                              # 一个标准的 Vue 项目(npm),不分 works
     ├─ router/                    # 路由与登录/权限守卫
     ├─ stores/                    # Pinia:auth、app
     ├─ utils/
-    └─ views/                     # 页面
+    └─ views/                     # 页面(业务页按 system/xxx/index.vue 分层,路径 = 菜单的 component)
 ```
 
-> 早期设计把前端拆成 `apps/admin` + `packages/admin-core`(库)+ `packages/api-client` 三个 pnpm 工作区包,通过 `createAdminApp()` 注入页面。对单个应用来说层级过多,M1 已合并为上面的单项目;新增页面在 `views/` 加组件,在 `router/components.ts` 登记,再由平台管理员在菜单管理里新增对应菜单即可(见 09 号文档「动态菜单」)。后端「依赖而非 fork」的扩展模式不受影响。
+> 早期设计把前端拆成 `apps/admin` + `packages/admin-core`(库)+ `packages/api-client` 三个 pnpm 工作区包,通过 `createAdminApp()` 注入页面。对单个应用来说层级过多,M1 已合并为上面的单项目;新增页面只要在 `views/<模块>/<页面>/index.vue` 放文件,再让平台管理员在菜单管理里新增菜单、`component` 填同一个相对路径(去掉 `.vue`)即可(见 09 号文档「动态菜单」)。后端「依赖而非 fork」的扩展模式不受影响。
 
 ### 15.2 关键设计
 
@@ -592,7 +652,7 @@ web/                              # 一个标准的 Vue 项目(npm),不分 works
 | **1.0.0** | **M1 基础底座** | 租户与套餐、登录与会话、用户/角色/部门/菜单/字典/参数、数据权限、审计与字段级历史、数据分级、安全体检、`shi-spring-boot-starter`、`shi-test`、扩展迁移、官方前端 |
 | **1.1.0** | M2 账号安全与权限透明 | 密码策略与历史、TOTP、会话管理、敏感操作二次验证、权限诊断、只读视角预览 |
 | **1.2.0** | M3 可信变更 | 变更策略、变更请求、审批箱、预演、撤销 |
-| **1.3.0** | M4 通用能力 | 文件、通知、导入导出与下载中心、定时任务、API Key、Webhook(Outbox)、租户配额、租户数据导出与清除 |
+| **1.3.0** | M4 通用能力 | 文件、通知、导入导出与下载中心、API Key、Webhook(Outbox)、租户配额、租户数据导出与清除(定时任务已提前在 1.0.0 完成,见 5.2.1) |
 | **1.4.0** | M5 治理与体验 | 权限变更预演、权限健康度、定期权限复核、审计哈希链与保留策略、命令面板、保存视图 |
 | **1.5.0** | M6 企业集成 | OIDC/SAML SSO、Passkey、租户级身份源 |
 | **2.x** | 方向储备 | AI/MCP 委托执行(沿用 Principal 与变更流水线)、配置即代码与环境晋级、租户自定义字段、请求时间线 |

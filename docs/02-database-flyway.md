@@ -221,10 +221,10 @@ shi:
 
 | 版本 | 主题 | 新增/变更的表 |
 |---|---|---|
-| **1.0.0** | 基础底座(含字段级历史、委托身份预留、安全体检权限点) | `sys_tenant_package`、`sys_tenant`、`sys_dept`、`sys_user`、`sys_role`、`sys_user_role`、`sys_role_dept`、`sys_menu`、`sys_role_menu`、`sys_package_menu`、`sys_dict_type`、`sys_dict_data`、`sys_config`、`sys_audit_log`(含 `changes`、`actor_type`、`on_behalf_of`)、`sys_login_log` + 种子数据 |
+| **1.0.0** | 基础底座(含字段级历史、委托身份预留、安全体检权限点) | `sys_tenant_package`、`sys_tenant`、`sys_dept`、`sys_user`、`sys_role`、`sys_user_role`、`sys_role_dept`、`sys_menu`、`sys_role_menu`、`sys_package_menu`、`sys_dict_type`、`sys_dict_data`、`sys_config`、`sys_audit_log`(含 `changes`、`actor_type`、`on_behalf_of`)、`sys_login_log`、`sys_job`、`sys_job_log`(全局表,见架构文档 5.2.1;迁移 `V1.0.0.013`/`014`) + 种子数据 |
 | **1.1.0** | 账号安全与权限透明 | `sys_user_password_history`、`sys_user_mfa`;`sys_user` 增加 `mfa_enabled`;密码策略写入 `sys_config`;权限诊断/视角预览的权限点(无新表) |
 | **1.2.0** | 可信变更 | `sys_change_policy`、`sys_change_request`、`sys_change_approval`;`sys_audit_log` 增加 `change_request_id`;变更中心权限点(第 7.5 节) |
-| **1.3.0** | 通用能力 | `sys_file_config`、`sys_file`、`sys_notice`、`sys_notice_read`、`sys_import_task`、`sys_export_task`、`sys_job`、`sys_job_log`、`sys_api_key`、`sys_webhook`、`sys_webhook_log`、`sys_outbox`、`sys_tenant_quota` |
+| **1.3.0** | 通用能力 | `sys_file_config`、`sys_file`、`sys_notice`、`sys_notice_read`、`sys_import_task`、`sys_export_task`、`sys_api_key`、`sys_webhook`、`sys_webhook_log`、`sys_outbox`、`sys_tenant_quota` |
 | **1.4.0** | 治理与体验 | `sys_audit_log` 增加 `prev_hash`、`hash`;`sys_access_review`、`sys_access_review_item`;`sys_user_view`(保存视图);审计保留策略 |
 | **1.5.0** | 企业集成 | `sys_tenant_idp`(租户 SSO 配置)、`sys_user_social`、`sys_user_passkey` |
 | **2.0.0** | 预留 | 破坏性清理(expand/contract 的收尾),需配套迁移指南 |

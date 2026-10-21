@@ -113,6 +113,97 @@ describe('user management page', () => {
   })
 })
 
+describe('department tree page', () => {
+  const dept = (id: string, parentId: string, name: string, sort = 0) => ({
+    id, parentId, name, sort, leaderId: null, status: 0, createdAt: '2026-10-18T00:00:00',
+  })
+  const depts = [dept('100', '0', '平台总部'), dept('101', '100', '研发部'), dept('102', '101', '前端组')]
+
+  function backend(rows = depts) {
+    return fakeBackend({
+      'GET /api/v1/auth/me': () => me(['system:dept:list', 'system:dept:create', 'system:dept:delete']),
+      'GET /api/v1/system/depts': () => rows,
+      'POST /api/v1/system/depts': (call) => ({ ...dept('200', '100', '新部门'), ...(call.body as object) }),
+    })
+  }
+
+  it('renders the flat list as an expandable tree instead of a plain table', async () => {
+    backend()
+    const { router, host } = mountApp('/system/depts')
+    await settle(router)
+
+    // 三层结构:根节点的行有展开图标,子节点缩进渲染在同一张表里
+    expect(host.querySelectorAll('.ant-table-row-expand-icon').length).toBeGreaterThan(0)
+    const text = host.textContent ?? ''
+    expect(text).toContain('平台总部')
+    expect(text).toContain('研发部')
+    expect(text).toContain('前端组')
+  })
+
+  it('keeps the search bar as filters and puts creating into a modal', async () => {
+    backend([...depts, dept('103', '100', '财务部')])
+    const { router, host } = mountApp('/system/depts')
+    await settle(router)
+
+    // 顶部是查询表单,不再是一个新增表单
+    expect(host.querySelector('[data-testid="dept-search"]')).not.toBeNull()
+    expect(host.querySelector('[data-testid="dept-create"]')).not.toBeNull()
+    expect(host.textContent).toContain('财务部')
+
+    const input = host.querySelector<HTMLInputElement>('input[placeholder="部门名称"]')!
+    input.value = '前端'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await settle(router)
+
+    const text = host.textContent ?? ''
+    expect(text).toContain('前端组')
+    expect(text).toContain('研发部') // 祖先保留,树结构不断
+    expect(text).not.toContain('财务部') // 不命中的节点被过滤掉
+  })
+
+  it('filters by 上级部门 and keeps the whole subtree', async () => {
+    backend([...depts, dept('103', '0', '财务部')])
+    const { router, host } = mountApp('/system/depts')
+    await settle(router)
+
+    const select = host.querySelector<HTMLElement>('.ant-select-selector')!
+    select.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+    await settle(router)
+    const option = [...document.body.querySelectorAll<HTMLElement>('.ant-select-item-option')].find((o) =>
+      o.textContent?.includes('研发部'),
+    )
+    option!.click()
+    await settle(router)
+    host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await settle(router)
+
+    const text = host.textContent ?? ''
+    expect(text).toContain('前端组') // 子树的子孙仍然可见
+    expect(text).not.toContain('财务部')
+  })
+
+  it('adds a child under a row from the list', async () => {
+    const api = backend()
+    const { router, host } = mountApp('/system/depts')
+    await settle(router)
+
+    host.querySelectorAll<HTMLElement>('[data-testid="dept-add-child"]')[0]!.click()
+    await settle(router)
+
+    const modalTitle = document.body.querySelector('.ant-modal-title')?.textContent ?? ''
+    expect(modalTitle).toContain('平台总部')
+
+    const input = document.body.querySelector<HTMLInputElement>('input[placeholder="例如:研发部"]')!
+    input.value = '运营部'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    document.body.querySelector<HTMLElement>('.ant-modal-footer .ant-btn-primary')!.click()
+    await settle(router)
+
+    expect(api.called('POST', '/api/v1/system/depts')[0]?.body).toMatchObject({ parentId: '100', name: '运营部' })
+  })
+})
+
 describe('role authorization tree', () => {
   const role: RoleResp = {
     id: '9', code: 'ops', name: '运维', type: 2, dataScope: 4, sort: 0, status: 0, remark: null, createdAt: '2026-10-18T00:00:00',

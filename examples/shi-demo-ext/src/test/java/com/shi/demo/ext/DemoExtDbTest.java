@@ -66,7 +66,7 @@ class DemoExtDbTest {
         List<String> ext = jdbc.queryForList(
                 "SELECT version FROM flyway_schema_history_ext WHERE success = 1 AND type = 'SQL' ORDER BY installed_rank",
                 String.class);
-        assertThat(core).isEqualTo(12);   // 核心迁移 001-012
+        assertThat(core).isEqualTo(14);   // 核心迁移 001-014
         assertThat(ext.stream().map(MigrationVersion::fromVersion).toList())
                 .containsExactly(MigrationVersion.fromVersion("1.0.0.001"));
     }

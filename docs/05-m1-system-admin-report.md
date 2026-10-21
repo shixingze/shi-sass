@@ -134,7 +134,7 @@ web/
 ```
 
 - 命令:`npm install`、`npm run dev`、`npm run typecheck`、`npm test`、`npm run build`;路径别名 `@` = `src`。
-- 新增页面三步(动态菜单后,见 09 号文档):`views/` 加组件 → 在 `router/components.ts` 登记 → 平台管理员在菜单管理里新增指向它的菜单。
+- 新增页面三步(动态菜单后,见 09 号文档):在 `views/<模块>/<页面>/index.vue` 放页面 → 平台管理员在菜单管理里新增菜单,`component` 填同一个相对路径(去掉 `.vue`)→ 给角色/套餐授予权限点。
 - API 客户端是模块级单例(`import { api } from '@/api'`),不再用 provide/inject;测试用假后端替换全局 `fetch`(`src/test-utils.ts`)。
 - 取消了"前端以库形式发布给使用者注入页面"的做法(以及示例的"扩展示例"菜单)。使用者项目直接在自己的前端里加页面即可;后端的"依赖而非 fork"不受影响。
 - 已删除 `pnpm-lock.yaml`、`pnpm-workspace.yaml`,CI 改为 `npm ci`。验证:类型检查、45 项单元测试、构建均通过。

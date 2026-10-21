@@ -2,10 +2,13 @@
 import { api } from '@/api'
 import type { MenuNodeResp, PackageResp } from '@/api'
 import { Alert, Button, Drawer, Form, Input, Popconfirm, Space, Switch, Table, Tag, message } from 'ant-design-vue'
+import { ReloadOutlined } from '@ant-design/icons-vue'
 import { onMounted, reactive, ref } from 'vue'
 import AuditHistoryDrawer from '@/components/AuditHistoryDrawer.vue'
 import MenuTreePicker from '@/components/MenuTreePicker.vue'
+import TablePageLayout from '@/components/TablePageLayout.vue'
 import { reportError } from '@/utils/report'
+import { tablePagination } from '@/utils/table'
 
 const rows = ref<PackageResp[]>([])
 const total = ref(0)
@@ -32,6 +35,12 @@ async function load() {
   } finally {
     loading.value = false
   }
+}
+
+/** 清空搜索条件并回到第一页 */
+function reset() {
+  query.keyword = ''
+  search()
 }
 
 function search() {
@@ -119,45 +128,59 @@ onMounted(load)
 </script>
 
 <template>
-  <Form :model="query" layout="inline" class="shi-toolbar" @finish="search">
-    <Form.Item label="关键字">
-      <Input v-model:value="query.keyword" placeholder="套餐名称" allow-clear :maxlength="64" />
-    </Form.Item>
-    <Form.Item>
-      <Space>
-        <Button type="primary" html-type="submit" data-testid="package-search">查询</Button>
-        <Button v-permission="'system:tenant-package:create'" data-testid="package-create" @click="openEditor(null)">新增套餐</Button>
-      </Space>
-    </Form.Item>
-  </Form>
-
-  <Table
-    :columns="columns"
-    :data-source="rows"
-    :loading="loading"
-    row-key="id"
-    size="middle"
-    :pagination="{ current: query.page, pageSize: query.size, total, showSizeChanger: true, showTotal: (t: number) => `共 ${t} 条` }"
-    @change="onTableChange"
-  >
-    <template #bodyCell="{ column, record }">
-      <template v-if="column.key === 'builtin'">
-        <Tag :color="record.builtin ? 'purple' : 'default'">{{ record.builtin ? '内置' : '自定义' }}</Tag>
-      </template>
-      <template v-else-if="column.key === 'status'">
-        <Tag :color="record.status === 0 ? 'success' : 'default'">{{ record.status === 0 ? '启用' : '停用' }}</Tag>
-      </template>
-      <template v-else-if="column.key === 'action'">
-        <Space :size="8">
-          <a v-permission="'system:tenant-package:update'" data-testid="package-edit" @click="openEditor(record as PackageResp)">编辑</a>
-          <a v-permission="'audit:history:view'" @click="history = record as PackageResp">变更历史</a>
-          <Popconfirm v-if="!record.builtin" title="确认删除该套餐?" @confirm="remove(record as PackageResp)">
-            <a v-permission="'system:tenant-package:delete'" class="shi-danger" data-testid="package-delete">删除</a>
-          </Popconfirm>
-        </Space>
-      </template>
+  <TablePageLayout>
+    <template #search>
+      <Form :model="query" layout="inline" @finish="search">
+        <Form.Item label="关键字">
+          <Input v-model:value="query.keyword" placeholder="套餐名称" allow-clear :maxlength="64" />
+        </Form.Item>
+        <Form.Item>
+          <Space :size="8">
+            <Button type="primary" html-type="submit" data-testid="package-search">查询</Button>
+            <Button @click="reset">重置</Button>
+          </Space>
+        </Form.Item>
+      </Form>
     </template>
-  </Table>
+
+    <template #actions>
+      <Button v-permission="'system:tenant-package:create'" type="primary" data-testid="package-create" @click="openEditor(null)">新增套餐</Button>
+    </template>
+
+    <template #extra>
+      <Button type="text" title="刷新" :loading="loading" @click="load">
+        <template #icon><ReloadOutlined /></template>
+      </Button>
+    </template>
+
+    <Table
+      :columns="columns"
+      :data-source="rows"
+      :loading="loading"
+      row-key="id"
+      size="middle"
+      :pagination="tablePagination(query, total)"
+      @change="onTableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'builtin'">
+          <Tag :color="record.builtin ? 'purple' : 'default'">{{ record.builtin ? '内置' : '自定义' }}</Tag>
+        </template>
+        <template v-else-if="column.key === 'status'">
+          <Tag :color="record.status === 0 ? 'success' : 'default'">{{ record.status === 0 ? '启用' : '停用' }}</Tag>
+        </template>
+        <template v-else-if="column.key === 'action'">
+          <Space :size="8">
+            <a v-permission="'system:tenant-package:update'" data-testid="package-edit" @click="openEditor(record as PackageResp)">编辑</a>
+            <a v-permission="'audit:history:view'" @click="history = record as PackageResp">变更历史</a>
+            <Popconfirm v-if="!record.builtin" title="确认删除该套餐?" @confirm="remove(record as PackageResp)">
+              <a v-permission="'system:tenant-package:delete'" class="shi-danger" data-testid="package-delete">删除</a>
+            </Popconfirm>
+          </Space>
+        </template>
+      </template>
+    </Table>
+  </TablePageLayout>
 
   <Drawer :open="editOpen" :title="editing ? `编辑套餐:${editing.name}` : '新增套餐'" :width="520" @close="editOpen = false">
     <Alert
@@ -206,10 +229,6 @@ onMounted(load)
 </template>
 
 <style scoped>
-.shi-toolbar {
-  margin-bottom: 16px;
-  row-gap: 8px;
-}
 .shi-danger {
   color: #ff4d4f;
 }

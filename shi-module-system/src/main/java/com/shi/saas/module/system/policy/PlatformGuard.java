@@ -20,7 +20,7 @@ public final class PlatformGuard {
 
     /** 只属于平台运营的权限点前缀:任何普通租户的套餐都不能包含它们。 */
     private static final List<String> PLATFORM_ONLY_PREFIXES = List.of(
-            "system:menu:", "system:tenant:", "system:tenant-package:", "system:security-check:");
+            "system:menu:", "system:tenant:", "system:tenant-package:", "system:security-check:", "system:job:");
 
     private PlatformGuard() {
     }

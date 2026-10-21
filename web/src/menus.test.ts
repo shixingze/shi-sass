@@ -1,5 +1,6 @@
 import { ErrorCodes, type DeptResp, type MeResp, type NavMenu } from '@/api'
 import { afterEach, describe, expect, it } from 'vitest'
+import { loadIconLibrary } from '@/utils/icon-library'
 import { fail, fakeBackend, me, mountApp, navFor, ok, settle, unmountApp } from './test-utils'
 
 afterEach(unmountApp)
@@ -38,6 +39,63 @@ describe('menus come from the server', () => {
     expect(host.textContent).toContain('研发部')
     expect(host.querySelector('.shi-header')?.textContent).toContain('组织架构')
     expect(sideMenu(host)).toContain('组织架构')
+  })
+
+  it('shows the menu hierarchy as a breadcrumb in the header', async () => {
+    fakeBackend({ 'GET /api/v1/auth/me': () => me(['audit:login-log:list']) })
+    const { router, host } = mountApp('/audit/login-logs')
+    await settle(router)
+
+    const crumbs = [...host.querySelectorAll<HTMLElement>('[data-testid="breadcrumb"] .ant-breadcrumb-link')].map((el) =>
+      el.textContent?.trim(),
+    )
+    // 概览 → 目录 → 当前页;目录本身没有路径,只有首页那一项是链接
+    expect(crumbs).toEqual(['概览', '审计中心', '登录日志'])
+    expect(host.querySelector('[data-testid="breadcrumb"] a')?.textContent?.trim()).toBe('概览')
+  })
+
+  it('shows a single crumb on the dashboard', async () => {
+    fakeBackend({ 'GET /api/v1/auth/me': () => me([]) })
+    const { router, host } = mountApp('/dashboard')
+    await settle(router)
+
+    const crumbs = [...host.querySelectorAll<HTMLElement>('[data-testid="breadcrumb"] .ant-breadcrumb-link')].map((el) =>
+      el.textContent?.trim(),
+    )
+    expect(crumbs).toEqual(['概览'])
+    expect(host.querySelector('[data-testid="breadcrumb"] a')).toBeNull()
+  })
+
+  it('renders the icon bound on the menu row in the sidebar', async () => {
+    // 图标库在浏览器里是异步 chunk,这里先预热,避免断言卡在 import 时序上
+    await loadIconLibrary()
+    fakeBackend({
+      'GET /api/v1/auth/me': () =>
+        me(['system:dept:list'], { menus: [node('9004', '组织架构', { path: '/hr/org', icon: 'SettingOutlined' })] }),
+      'GET /api/v1/system/depts': () => [dept],
+    })
+    const { router, host } = mountApp('/hr/org')
+    await settle(router)
+    await settle(router)
+
+    const sidebar = host.querySelector<HTMLElement>('[data-testid="side-menu"]')!
+    // 概览写死用 Dashboard 图标,菜单行用自己绑定的图标(SVG 的 class 是 anticon-<name>)
+    expect(sidebar.querySelector('.anticon-dashboard')).not.toBeNull()
+    expect(sidebar.querySelector('.anticon-setting')).not.toBeNull()
+  })
+
+  it('drops an unknown icon name instead of breaking the sidebar', async () => {
+    fakeBackend({
+      'GET /api/v1/auth/me': () =>
+        me(['system:dept:list'], { menus: [node('9005', '组织架构', { path: '/hr/org', icon: 'NotAnIcon' })] }),
+      'GET /api/v1/system/depts': () => [dept],
+    })
+    const { router, host } = mountApp('/hr/org')
+    await settle(router)
+    await settle(router)
+
+    expect(sideMenu(host)).toContain('组织架构')
+    expect(host.querySelector('.anticon-notanicon')).toBeNull()
   })
 
   it('keeps a hidden menu routable but out of the sidebar', async () => {
@@ -129,6 +187,8 @@ describe('menus follow the session', () => {
     await settle(router)
     expect(router.hasRoute('menu-1003')).toBe(true)
 
+    host.querySelector<HTMLButtonElement>('[data-testid="user-area"]')!.click()
+    await settle(router)
     host.querySelector<HTMLButtonElement>('[data-testid="logout"]')!.click()
     await settle(router)
 

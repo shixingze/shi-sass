@@ -2,9 +2,12 @@
 import { api } from '@/api'
 import type { LoginLogResp } from '@/api'
 import { Button, DatePicker, Form, Input, Select, Space, Table, Tag } from 'ant-design-vue'
+import { ReloadOutlined } from '@ant-design/icons-vue'
 import { onMounted, reactive, ref } from 'vue'
 import { formatTime, toInstant } from '@/utils/format'
+import TablePageLayout from '@/components/TablePageLayout.vue'
 import { reportError } from '@/utils/report'
+import { tablePagination } from '@/utils/table'
 
 const rows = ref<LoginLogResp[]>([])
 const total = ref(0)
@@ -63,6 +66,15 @@ async function load() {
   }
 }
 
+/** 清空搜索条件并回到第一页 */
+function reset() {
+  query.username = ''
+  query.clientIp = ''
+  query.result = undefined
+  query.range = undefined
+  search()
+}
+
 function search() {
   query.page = 1
   void load()
@@ -78,43 +90,52 @@ onMounted(load)
 </script>
 
 <template>
-  <Form :model="query" layout="inline" class="shi-toolbar" @finish="search">
-    <Form.Item label="用户名"><Input v-model:value="query.username" allow-clear :maxlength="64" /></Form.Item>
-    <Form.Item label="IP"><Input v-model:value="query.clientIp" allow-clear :maxlength="45" /></Form.Item>
-    <Form.Item label="结果">
-      <Select v-model:value="query.result" :options="resultOptions" allow-clear style="width: 100px" placeholder="全部" />
-    </Form.Item>
-    <Form.Item label="时间">
-      <DatePicker.RangePicker v-model:value="query.range" show-time value-format="YYYY-MM-DDTHH:mm:ss" />
-    </Form.Item>
-    <Form.Item>
-      <Space><Button type="primary" html-type="submit" data-testid="log-search">查询</Button></Space>
-    </Form.Item>
-  </Form>
-
-  <Table
-    :columns="columns"
-    :data-source="rows"
-    :loading="loading"
-    row-key="id"
-    size="middle"
-    data-testid="login-log-table"
-    :pagination="{ current: query.page, pageSize: query.size, total, showSizeChanger: true, showTotal: (t: number) => `共 ${t} 条` }"
-    @change="onTableChange"
-  >
-    <template #bodyCell="{ column, record }">
-      <template v-if="column.key === 'createdAt'">{{ formatTime(record.createdAt) }}</template>
-      <template v-else-if="column.key === 'success'">
-        <Tag v-if="record.success" color="green">成功</Tag>
-        <Tag v-else color="red">{{ FAIL_REASONS[record.failReason ?? ''] ?? record.failReason ?? '失败' }}</Tag>
-      </template>
+  <TablePageLayout>
+    <template #search>
+      <Form :model="query" layout="inline" @finish="search">
+        <Form.Item label="用户名"><Input v-model:value="query.username" allow-clear :maxlength="64" /></Form.Item>
+        <Form.Item label="IP"><Input v-model:value="query.clientIp" allow-clear :maxlength="45" /></Form.Item>
+        <Form.Item label="结果">
+          <Select v-model:value="query.result" :options="resultOptions" allow-clear style="width: 100px" placeholder="全部" />
+        </Form.Item>
+        <Form.Item label="时间">
+          <DatePicker.RangePicker v-model:value="query.range" show-time value-format="YYYY-MM-DDTHH:mm:ss" />
+        </Form.Item>
+        <Form.Item>
+          <Space :size="8">
+            <Button type="primary" html-type="submit" data-testid="log-search">查询</Button>
+            <Button @click="reset">重置</Button>
+          </Space>
+        </Form.Item>
+      </Form>
     </template>
-  </Table>
+
+    <template #extra>
+      <Button type="text" title="刷新" :loading="loading" @click="load">
+        <template #icon><ReloadOutlined /></template>
+      </Button>
+    </template>
+
+    <Table
+      :columns="columns"
+      :data-source="rows"
+      :loading="loading"
+      row-key="id"
+      size="middle"
+      data-testid="login-log-table"
+      :pagination="tablePagination(query, total)"
+      @change="onTableChange"
+    >
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'createdAt'">{{ formatTime(record.createdAt) }}</template>
+        <template v-else-if="column.key === 'success'">
+          <Tag v-if="record.success" color="green">成功</Tag>
+          <Tag v-else color="red">{{ FAIL_REASONS[record.failReason ?? ''] ?? record.failReason ?? '失败' }}</Tag>
+        </template>
+      </template>
+    </Table>
+  </TablePageLayout>
 </template>
 
 <style scoped>
-.shi-toolbar {
-  margin-bottom: 16px;
-  row-gap: 8px;
-}
 </style>

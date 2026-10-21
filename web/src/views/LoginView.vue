@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { ApiError, ErrorCodes } from '@/api'
-import { reactive, ref } from 'vue'
+import { ApiError, ErrorCodes, api } from '@/api'
+import type { TenantOption } from '@/api'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Button, Checkbox, Form, Input, Typography } from 'ant-design-vue'
+import { Button, Checkbox, Form, Input, Select } from 'ant-design-vue'
+import type { Rule } from 'ant-design-vue/es/form'
 import { useAuthStore } from '@/stores/auth'
 import { safeRedirect } from '@/utils/safe-redirect'
-
-const useForm = Form.useForm
 
 const TENANT_KEY = 'shi.tenantCode'
 
@@ -14,9 +14,11 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
+const formRef = ref()
 const form = reactive({
+  // 用 undefined 而不是 '':Select 把 '' 当成"已选中的空值",占位符就不会显示
   tenantCode: (() => {
-    try { return localStorage.getItem(TENANT_KEY) ?? '' } catch { return '' }
+    try { return localStorage.getItem(TENANT_KEY) ?? undefined } catch { return undefined }
   })(),
   username: '',
   password: '',
@@ -25,19 +27,47 @@ const remember = ref(!!form.tenantCode)
 const submitting = ref(false)
 const errorMessage = ref('')
 
-// 规则集中声明，校验在 blur 和 input 时触发，输入框改值即可看到红框 / 错误提示
-const rules = {
-  tenantCode: [{ required: true, trigger: ['blur', 'input'], message: '请输入租户编码' }],
-  username: [{ required: true, trigger: ['blur', 'input'], message: '请输入用户名' }],
-  password: [{ required: true, trigger: ['blur', 'input'], message: '请输入密码' }],
+// 租户下拉:未登录可用,只返回启用租户的编码与名称
+const tenants = ref<TenantOption[]>([])
+const tenantLoading = ref(false)
+/** 接口不可用时退回手填,保证登录页不会因为拿不到列表就登不进去 */
+const tenantFallback = ref(false)
+
+const tenantOptions = computed(() => {
+  const list = tenants.value.map((t) => ({ value: t.code, label: `${t.name}(${t.code})` }))
+  // 记住的租户如果已被停用/删除,补一个同名选项,避免选中值显示成空白
+  if (form.tenantCode && !list.some((o) => o.value === form.tenantCode)) {
+    list.unshift({ value: form.tenantCode, label: form.tenantCode })
+  }
+  return list
+})
+
+async function loadTenants() {
+  tenantLoading.value = true
+  try {
+    tenants.value = await api.auth.tenants()
+    // 只有一个租户时直接选中,少点一次
+    if (!form.tenantCode && tenants.value.length === 1) form.tenantCode = tenants.value[0].code
+  } catch {
+    tenantFallback.value = true
+  } finally {
+    tenantLoading.value = false
+  }
 }
 
-const { validate, validateInfos, clearValidate } = useForm(form, rules)
+onMounted(loadTenants)
+
+// 规则集中声明。用 antd 导出的 Rule 类型标注,避免 trigger 数组被推成 string[]。
+const rules: Record<string, Rule[]> = {
+  tenantCode: [{ required: true, message: '请选择租户', trigger: ['blur', 'change'] }],
+  username: [{ required: true, message: '请输入用户名', trigger: ['blur', 'change'] }],
+  password: [{ required: true, message: '请输入密码', trigger: ['blur', 'change'] }],
+}
 
 async function submit() {
   errorMessage.value = ''
   try {
-    await validate()
+    await formRef.value?.validate()
   } catch {
     // 校验失败：保留红框 / 错误提示，直接返回
     return
@@ -46,12 +76,12 @@ async function submit() {
   submitting.value = true
   try {
     await auth.login({
-      tenantCode: form.tenantCode.trim(),
+      tenantCode: (form.tenantCode ?? '').trim(),
       username: form.username.trim(),
       password: form.password,
     })
     if (remember.value) {
-      try { localStorage.setItem(TENANT_KEY, form.tenantCode.trim()) } catch { /* ignore */ }
+      try { localStorage.setItem(TENANT_KEY, (form.tenantCode ?? '').trim()) } catch { /* ignore */ }
     }
     await router.replace(safeRedirect(route.query.redirect))
   } catch (error) {
@@ -97,8 +127,8 @@ async function submit() {
     <main class="shi-login-main">
       <div class="shi-login-form-wrap">
         <div class="shi-login-form-header">
-          <Typography.Title :level="3">欢迎回来</Typography.Title>
-          <Typography.Text type="secondary">请登录以继续使用系统</Typography.Text>
+          <h3 class="shi-login-heading">欢迎回来</h3>
+          <span class="shi-login-subtitle">请登录以继续使用系统</span>
         </div>
 
         <div
@@ -111,14 +141,26 @@ async function submit() {
         </div>
 
         <Form
+          ref="formRef"
+          :model="form"
+          :rules="rules"
           layout="vertical"
           class="shi-login-form"
         >
-          <Form.Item
-            label="租户编码"
-            v-bind="validateInfos.tenantCode"
-          >
+          <Form.Item label="租户" name="tenantCode">
+            <Select
+              v-if="!tenantFallback"
+              v-model:value="form.tenantCode"
+              :options="tenantOptions"
+              :loading="tenantLoading"
+              show-search
+              option-filter-prop="label"
+              placeholder="请选择租户"
+              size="large"
+              data-testid="login-tenant"
+            />
             <Input
+              v-else
               v-model:value="form.tenantCode"
               placeholder="请输入租户编码"
               :maxlength="32"
@@ -127,10 +169,7 @@ async function submit() {
             />
           </Form.Item>
 
-          <Form.Item
-            label="用户名"
-            v-bind="validateInfos.username"
-          >
+          <Form.Item label="用户名" name="username">
             <Input
               v-model:value="form.username"
               placeholder="请输入用户名"
@@ -140,22 +179,21 @@ async function submit() {
             />
           </Form.Item>
 
-          <Form.Item
-            label="密码"
-            v-bind="validateInfos.password"
-          >
+          <Form.Item label="密码" name="password">
+            <!-- 用 Input.Password 才有右侧"眼睛",可以切换明文预览;裸 Input + type=password 没有 -->
             <Input.Password
               v-model:value="form.password"
               placeholder="请输入密码"
               :maxlength="128"
               autocomplete="current-password"
               size="large"
+              @press-enter="submit"
             />
           </Form.Item>
 
           <Form.Item>
             <div class="shi-login-row">
-              <Checkbox v-model:checked="remember">记住租户编码</Checkbox>
+              <Checkbox v-model:checked="remember">记住租户</Checkbox>
               <a href="#" class="shi-login-link">忘记密码？</a>
             </div>
           </Form.Item>
@@ -167,7 +205,7 @@ async function submit() {
               size="large"
               :loading="submitting"
               data-testid="login-submit"
-              @click.prevent="submit"
+              @click="submit"
             >
               登录
             </Button>
@@ -274,8 +312,16 @@ async function submit() {
   margin-bottom: 32px;
 }
 
-.shi-login-form-header :deep(.ant-typography) {
-  display: block;
+.shi-login-heading {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.shi-login-subtitle {
+  font-size: 14px;
+  color: #6b7280;
 }
 
 .shi-login-error {
@@ -287,32 +333,6 @@ async function submit() {
   color: #ff4d4f;
   font-size: 13px;
   line-height: 1.5;
-}
-
-.shi-login-form :deep(.ant-form-item-label > label) {
-  font-weight: 500;
-  color: #374151;
-}
-
-.shi-login-form :deep(.ant-input-lg),
-.shi-login-form :deep(.ant-input-affix-wrapper-lg) {
-  border-radius: 8px;
-  border-color: #e5e7eb;
-  background: #f9fafb;
-}
-
-.shi-login-form :deep(.ant-input-lg:hover),
-.shi-login-form :deep(.ant-input-affix-wrapper-lg:hover) {
-  border-color: #93c5fd;
-  background: #ffffff;
-}
-
-.shi-login-form :deep(.ant-input-lg:focus),
-.shi-login-form :deep(.ant-input-affix-wrapper-lg:focus),
-.shi-login-form :deep(.ant-input-affix-wrapper-lg-focused) {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
-  background: #ffffff;
 }
 
 .shi-login-row {

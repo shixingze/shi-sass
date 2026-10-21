@@ -2,9 +2,12 @@
 import { api } from '@/api'
 import type { DictDataResp, DictTypeResp } from '@/api'
 import { Alert, Button, Col, Form, Input, InputNumber, Modal, Popconfirm, Row, Space, Switch, Table, Tag, message } from 'ant-design-vue'
+import { ReloadOutlined, SearchOutlined } from '@ant-design/icons-vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import TablePageLayout from '@/components/TablePageLayout.vue'
 import { reportError } from '@/utils/report'
+import { tablePagination } from '@/utils/table'
 
 const auth = useAuthStore()
 
@@ -183,76 +186,108 @@ onMounted(loadTypes)
 </script>
 
 <template>
-  <Alert
-    v-if="!canWrite"
-    type="info"
-    show-icon
-    message="字典是全局数据,所有租户可查看,只有平台管理员可以修改"
-    style="margin-bottom: 16px"
-  />
-  <Row :gutter="16">
-    <Col :span="12">
-      <Form :model="typeQuery" layout="inline" class="shi-toolbar" @finish="searchTypes">
-        <Form.Item>
-          <Input v-model:value="typeQuery.keyword" placeholder="类型编码 / 名称" allow-clear :maxlength="100" />
-        </Form.Item>
-        <Form.Item>
-          <Space>
-            <Button type="primary" html-type="submit">查询</Button>
-            <Button v-if="canWrite" v-permission="'system:dict:create'" data-testid="dict-type-create" @click="openTypeCreate">新增类型</Button>
-          </Space>
-        </Form.Item>
-      </Form>
-      <Table
-        :columns="typeColumns"
-        :data-source="types"
-        :loading="typeLoading"
-        row-key="id"
-        size="small"
-        :pagination="{ current: typeQuery.page, pageSize: typeQuery.size, total: typeTotal, showTotal: (t: number) => `共 ${t} 条` }"
-        :custom-row="(record: DictTypeResp) => ({ onClick: () => select(record), class: selected?.id === record.id ? 'shi-row-selected' : '' })"
-        @change="onTypeTableChange"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'status'">
-            <Tag :color="record.status === 0 ? 'success' : 'default'">{{ record.status === 0 ? '启用' : '停用' }}</Tag>
-          </template>
-          <template v-else-if="column.key === 'action'">
-            <Space v-if="canWrite" :size="8" @click.stop>
-              <a v-permission="'system:dict:update'" @click="openTypeEdit(record as DictTypeResp)">编辑</a>
-              <Popconfirm title="确认删除该字典类型?(其下不能有数据)" @confirm="removeType(record as DictTypeResp)">
-                <a v-permission="'system:dict:delete'" class="shi-danger">删除</a>
-              </Popconfirm>
-            </Space>
-          </template>
-        </template>
-      </Table>
-    </Col>
+  <div class="shi-page">
+    <Alert
+      v-if="!canWrite"
+      type="info"
+      show-icon
+      message="字典是全局数据,所有租户可查看,只有平台管理员可以修改"
+    />
 
-    <Col :span="12">
-      <div class="shi-items-head">
-        <b>{{ selected ? `${selected.name}(${selected.type})` : '请选择左侧的字典类型' }}</b>
-        <Button v-if="canWrite && selected" v-permission="'system:dict:create'" size="small" data-testid="dict-data-create" @click="openItemCreate">
-          新增数据
-        </Button>
-      </div>
-      <Table :columns="itemColumns" :data-source="items" :loading="itemLoading" row-key="id" size="small" :pagination="false">
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'status'">
-            <Tag :color="record.status === 0 ? 'success' : 'default'">{{ record.status === 0 ? '启用' : '停用' }}</Tag>
+    <Row :gutter="12">
+      <Col :span="12">
+        <TablePageLayout title="字典类型">
+          <template #actions>
+            <Button
+              v-if="canWrite"
+              v-permission="'system:dict:create'"
+              type="primary"
+              data-testid="dict-type-create"
+              @click="openTypeCreate"
+            >新增类型</Button>
           </template>
-          <template v-else-if="column.key === 'action'">
-            <Space v-if="canWrite" :size="8">
-              <a v-permission="'system:dict:update'" @click="openItemEdit(record as DictDataResp)">编辑</a>
-              <Popconfirm title="确认删除该字典数据?" @confirm="removeItem(record as DictDataResp)">
-                <a v-permission="'system:dict:delete'" class="shi-danger">删除</a>
-              </Popconfirm>
-            </Space>
+
+          <template #extra>
+            <Input
+              v-model:value="typeQuery.keyword"
+              placeholder="类型编码 / 名称"
+              allow-clear
+              :maxlength="100"
+              style="width: 180px"
+              @press-enter="searchTypes"
+              @change="!typeQuery.keyword && searchTypes()"
+            >
+              <template #prefix><SearchOutlined /></template>
+            </Input>
+            <Button type="text" title="刷新" :loading="typeLoading" @click="loadTypes">
+              <template #icon><ReloadOutlined /></template>
+            </Button>
           </template>
-        </template>
-      </Table>
-    </Col>
-  </Row>
+
+          <Table
+            :columns="typeColumns"
+            :data-source="types"
+            :loading="typeLoading"
+            row-key="id"
+            size="small"
+            :pagination="tablePagination(typeQuery, typeTotal)"
+            :custom-row="(record: DictTypeResp) => ({ onClick: () => select(record), class: selected?.id === record.id ? 'shi-row-selected' : '' })"
+            @change="onTypeTableChange"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'status'">
+                <Tag :color="record.status === 0 ? 'success' : 'default'">{{ record.status === 0 ? '启用' : '停用' }}</Tag>
+              </template>
+              <template v-else-if="column.key === 'action'">
+                <Space v-if="canWrite" :size="8" @click.stop>
+                  <a v-permission="'system:dict:update'" @click="openTypeEdit(record as DictTypeResp)">编辑</a>
+                  <Popconfirm title="确认删除该字典类型?(其下不能有数据)" @confirm="removeType(record as DictTypeResp)">
+                    <a v-permission="'system:dict:delete'" class="shi-danger">删除</a>
+                  </Popconfirm>
+                </Space>
+              </template>
+            </template>
+          </Table>
+        </TablePageLayout>
+      </Col>
+
+      <Col :span="12">
+        <TablePageLayout :title="selected ? `${selected.name}(${selected.type})` : '未选择字典类型'">
+          <template #actions>
+            <Button
+              v-if="canWrite && selected"
+              v-permission="'system:dict:create'"
+              type="primary"
+              data-testid="dict-data-create"
+              @click="openItemCreate"
+            >新增数据</Button>
+          </template>
+
+          <template #extra>
+            <Button type="text" title="刷新" :loading="itemLoading" @click="selected && select(selected)">
+              <template #icon><ReloadOutlined /></template>
+            </Button>
+          </template>
+
+          <Table :columns="itemColumns" :data-source="items" :loading="itemLoading" row-key="id" size="small" :pagination="false">
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'status'">
+                <Tag :color="record.status === 0 ? 'success' : 'default'">{{ record.status === 0 ? '启用' : '停用' }}</Tag>
+              </template>
+              <template v-else-if="column.key === 'action'">
+                <Space v-if="canWrite" :size="8">
+                  <a v-permission="'system:dict:update'" @click="openItemEdit(record as DictDataResp)">编辑</a>
+                  <Popconfirm title="确认删除该字典数据?" @confirm="removeItem(record as DictDataResp)">
+                    <a v-permission="'system:dict:delete'" class="shi-danger">删除</a>
+                  </Popconfirm>
+                </Space>
+              </template>
+            </template>
+          </Table>
+        </TablePageLayout>
+      </Col>
+    </Row>
+  </div>
 
   <Modal v-model:open="typeOpen" :title="typeEditing ? '编辑字典类型' : '新增字典类型'" @ok="saveType">
     <Form :model="typeForm" layout="vertical">
@@ -284,21 +319,11 @@ onMounted(loadTypes)
 </template>
 
 <style scoped>
-.shi-toolbar {
-  margin-bottom: 12px;
-  row-gap: 8px;
-}
-.shi-items-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 40px;
-}
 .shi-danger {
   color: #ff4d4f;
 }
 :deep(.shi-row-selected td) {
-  background: #e6f4ff !important;
+  background: var(--shi-tint) !important;
 }
 :deep(.ant-table-row) {
   cursor: pointer;
