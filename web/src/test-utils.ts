@@ -115,6 +115,7 @@ export function me(permissions: string[], overrides: Partial<MeResp> = {}): MeRe
     userId: '10',
     username: 'boss',
     nickname: '管理员',
+    avatar: null,
     tenantId: '1',
     tenantCode: 'platform',
     tenantName: '平台',

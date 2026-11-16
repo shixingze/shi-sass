@@ -21,7 +21,7 @@
 
 1. **主流技术,边界清晰**:不自研框架,新概念只在能解决真实痛点处引入。
 2. **安全默认开启**:多租户隔离、数据权限、审计、CSRF/XSS 防护不是可选项。
-3. **部署精简**:一个 jar(内嵌前端)+ MySQL + Redis,`docker compose up` 即可运行。
+3. **部署精简**:后端一个 jar + 前端静态站点 + MySQL + Redis,`docker compose up` 即可运行。
 4. **可验证**:关键安全行为有自动化测试,并随核心发布给使用者。
 5. **约定优于配置**:统一的表规范、包结构、接口规范、权限标识规范。
 6. **先留口子,再做功能**:后续能力(委托身份、变更审批等)在 1.0 的数据模型里预留位置,避免日后破坏性改动。
@@ -82,10 +82,10 @@
  Browser (Vue3 SPA)
       │ HTTPS
       ▼
- Nginx / Ingress（可选）
+ Nginx（托管前端 dist，`/api` 同源反代）
       │
       ▼
- ┌──────────── shi-server（官方发行版:单个 Spring Boot jar，内嵌前端）────────────┐
+ ┌──────────── shi-server（官方发行版:单个 Spring Boot jar，仅 API）─────────────┐
  │  Filter 链: TraceId → Session/认证 → TenantContext → CSRF → 限流                 │
  │  Controller → Service → Mapper                                                  │
  │  横切: 租户拦截器 | 数据权限拦截器 | @PreAuthorize | @AuditLog | 数据分级        │
@@ -97,7 +97,8 @@
 
 交付形态:
 
-- **官方发行版**:`java -jar shi-server.jar`(内嵌前端),或 `docker compose up`(app + MySQL + Redis);首次启动自动执行 Flyway 迁移并初始化平台管理员。
+- **官方发行版**(前后端分离,两份产物):后端 `java -jar shi-server.jar` 只提供 API;前端 `web/dist` 由 Nginx 托管,`/api` 反代到后端。或 `docker compose up`(web + app + MySQL + Redis)。首次启动自动执行 Flyway 迁移并初始化平台管理员。
+- **必须同源部署**:会话 Cookie 为 `SameSite=Lax` 且后端不提供 CORS,前后端不能分属不同域名/端口直连;Nginx 反代是默认形态。
 - **作为依赖使用**:使用者新建自己的 Spring Boot 项目,依赖 `shi-spring-boot-starter`,业务代码与核心物理分离(第 4.3 节)。
 
 ## 4. 仓库结构与扩展契约
@@ -118,6 +119,7 @@ shi-saas/
 │       ├─ change/               # 变更流水线(1.2 起,1.0 仅放接口与注解)
 │       ├─ web/                  # 全局异常、响应包装、Jackson(Long→String)、限流
 │       ├─ mybatis/              # MyBatis-Plus 配置、BaseEntity、ID 生成、逻辑删除
+│       ├─ storage/              # 文件存储 SPI、本地实现(原子写、魔数校验、SHA-256)
 │       ├─ flyway/               # 核心 + 扩展两套迁移的装配
 │       └─ redis/                # 缓存键规范、分布式锁
 ├─ shi-module-system/            # 系统模块:租户、用户、角色、部门、菜单、字典、参数、日志、安全体检
@@ -125,7 +127,7 @@ shi-saas/
 │                                #   迁移必须在库里而不是发行版 shi-server 里,扩展项目才能通过 starter 获得
 ├─ shi-spring-boot-starter/      # 聚合依赖:framework + module-system,使用者只依赖它
 ├─ shi-test/                     # 测试套件:租户隔离、授权矩阵、迁移、分级覆盖率(随版本发布)
-├─ shi-server/                   # 官方发行版:main、application.yml、内嵌前端(无迁移脚本)
+├─ shi-server/                   # 官方发行版:main、application.yml,仅 API(不含前端,无迁移脚本)
 ├─ examples/
 │   └─ shi-demo-ext/             # 示例扩展项目:依赖 starter、含扩展迁移与前端扩展,CI 中持续构建
 ├─ web/                          # 前端 Vue 项目(见第 15 节)
@@ -144,18 +146,26 @@ module 之间禁止直接依赖对方的 mapper/entity,只能通过对方公开�
 
 ```
 com.shi.saas.module.system
- ├─ api/            # 【公开契约】对外暴露的接口与 DTO,遵循 semver
+ ├─ api/event/      # 【公开契约】领域事件(TenantCreatedEvent 同时是 TenantInitializer 的入参),遵循 semver
  ├─ spi/            # 【公开契约】扩展点接口,遵循 semver
  ├─ controller/
- ├─ service/ (+ impl/)
+ ├─ service/
  ├─ mapper/
  ├─ entity/
- ├─ dto/
+ ├─ dto/<域>/       # 按业务域分子包:audit auth common config dept dict file job menu role tenant user
  ├─ convert/
- └─ internal/       # 【内部实现】随时可变,使用者不得依赖
+ ├─ policy/         # 跨服务的授权与业务规则(平台/租户/授权守卫、密码策略)
+ ├─ jobs/           # 核心自带的定时任务处理器(JobHandler 实现)
+ └─ securitycheck/  # 本模块贡献的安全体检项
 ```
 
-约定:**只有 `api`、`spi` 包和文档标注的公开数据库表属于稳定契约**。其余实现细节不承诺兼容。
+约定:**只有 `api`、`spi` 包和文档标注的公开数据库表属于稳定契约**。其余包都是内部实现,随时可变,
+使用者不得依赖(`ShiArchRules.MODULES_MUST_NOT_EXPOSE_INTERNALS` 强制)。
+
+分层不变,按业务域分子包只做到 `dto` 这一层:它是唯一数量会随功能线性膨胀的包;其余各层每个域一两个类,平铺更好找。
+前端 `web/src/api/types/` 按同样的域拆文件,`types/index.ts` 统一导出,页面仍从 `@/api` 导入。
+
+演示性质的代码(如 `demo.hello` 任务)不进核心,放在 `examples/shi-demo-ext`。
 
 ### 4.3 可升级的二次开发模型
 
@@ -616,7 +626,7 @@ web/                              # 一个标准的 Vue 项目(npm),不分 works
 - **可信变更组件**:`AuditHistoryDrawer`(1.0)、`MaskedText`(数据分级,点击查看明文并审计,1.0)、`ChangePreviewModal` 与审批箱(1.2)。
 - **体验增强(1.4)**:命令面板(Ctrl/Cmd+K)、保存视图、行内编辑、大表虚拟滚动。
 - **质量**:ESLint + Prettier + `vue-tsc`、Vitest 单测、Playwright 端到端冒烟(登录、增删改查、越权提示)。
-- **开发联调**:Vite 代理 `/api` 到 `localhost:8080`;生产由 Maven profile 构建后拷入 `shi-server` 静态资源。
+- **开发联调**:Vite 代理 `/api` 到 `localhost:18099`;生产环境前端独立构建为 `dist`,由 Nginx 托管并对 `/api` 同源反代(前后端分离,不打进 jar)。
 
 ## 16. 可观测与运维
 
@@ -627,7 +637,7 @@ web/                              # 一个标准的 Vue 项目(npm),不分 works
   - 级别:全局 `SHI_LOG_LEVEL`(默认 INFO),本项目代码 `SHI_LOG_LEVEL_APP`(默认 INFO,dev 配置为 DEBUG);任意包或类可用 `logging.level.<包名>` 或环境变量 `LOGGING_LEVEL_<包名大写下划线>` 单独设置,取值 TRACE/DEBUG/INFO/WARN/ERROR/OFF,写错启动失败。测试日志写入 `target/test-logs`。扩展项目需要同样的输出时,复制 `logback-spring.xml` 与 `logback-shi-*.xml` 即可。
 - 追踪:OpenTelemetry Java Agent 或 Micrometer Tracing,默认关闭,配置开启。
 - 配置:`application.yml` + 环境变量覆盖,敏感项只读环境变量。
-- 部署:Docker 多阶段构建、非 root 运行、只读文件系统(目标);提供 compose,Helm 后续补充。
+- 部署:后端 Docker 多阶段构建、非 root 运行、只读文件系统(目标);前端 `dist` 由 Nginx 托管并对 `/api` 同源反代;compose 提供 web + app + MySQL + Redis 四个服务,Helm 后续补充。
 - 备份:文档给出 MySQL 备份与恢复建议;发布前必备份(见文档 02 回滚策略)。
 
 ## 17. 测试策略

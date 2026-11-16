@@ -41,6 +41,7 @@ public class AuditLogWriter implements AuditSink {
         row.setRequestParams(entry.requestParams() == null || entry.requestParams().isEmpty()
                 ? null : toJson(entry.requestParams()));
         row.setChanges(entry.changes().isEmpty() ? null : toJson(entry.changes()));
+        row.setContext(entry.context() == null || entry.context().isEmpty() ? null : truncate(toJson(entry.context()), 2000));
         row.setClientIp(entry.clientIp());
         row.setUserAgent(entry.userAgent());
         row.setTraceId(entry.traceId());
@@ -58,5 +59,10 @@ public class AuditLogWriter implements AuditSink {
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("审计 JSON 序列化失败", e);
         }
+    }
+
+    /** 补充上下文是旁路信息,超出列容量时截断而不是让整条审计写入失败。 */
+    private static String truncate(String json, int max) {
+        return json.length() <= max ? json : json.substring(0, max - 1) + "…";
     }
 }

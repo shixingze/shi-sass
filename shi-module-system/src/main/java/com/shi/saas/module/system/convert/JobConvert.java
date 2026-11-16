@@ -1,8 +1,8 @@
 package com.shi.saas.module.system.convert;
 
 import com.shi.saas.framework.mapstruct.ShiMapperConfig;
-import com.shi.saas.module.system.dto.JobLogResp;
-import com.shi.saas.module.system.dto.JobResp;
+import com.shi.saas.module.system.dto.job.JobLogResp;
+import com.shi.saas.module.system.dto.job.JobResp;
 import com.shi.saas.module.system.entity.SysJob;
 import com.shi.saas.module.system.entity.SysJobLog;
 import org.mapstruct.Mapper;

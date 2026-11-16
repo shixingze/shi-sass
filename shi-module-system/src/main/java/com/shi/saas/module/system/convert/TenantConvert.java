@@ -1,7 +1,7 @@
 package com.shi.saas.module.system.convert;
 
 import com.shi.saas.framework.mapstruct.ShiMapperConfig;
-import com.shi.saas.module.system.dto.TenantResp;
+import com.shi.saas.module.system.dto.tenant.TenantResp;
 import com.shi.saas.module.system.entity.SysTenant;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;

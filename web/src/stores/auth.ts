@@ -1,4 +1,13 @@
-import { api, ApiError, ErrorCodes, type ChangePasswordReq, type LoginReq, type MeResp } from '@/api'
+import {
+  api,
+  ApiError,
+  ErrorCodes,
+  type ChangePasswordReq,
+  type LoginReq,
+  type MeResp,
+  type ProfileResp,
+  type ProfileUpdateReq,
+} from '@/api'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { useTabsStore } from './tabs'
@@ -72,6 +81,26 @@ export const useAuthStore = defineStore('auth', () => {
     await fetchMe()
   }
 
+  /** 修改个人资料后重新拉取 /auth/me,让顶栏的昵称立即更新。 */
+  async function updateProfile(req: ProfileUpdateReq): Promise<ProfileResp> {
+    const profile = await api.auth.updateProfile(req)
+    await fetchMe()
+    return profile
+  }
+
+  /** 更换头像后重新拉取 /auth/me,顶栏头像立即更新。 */
+  async function uploadAvatar(file: File): Promise<ProfileResp> {
+    const profile = await api.auth.uploadAvatar(file)
+    await fetchMe()
+    return profile
+  }
+
+  async function removeAvatar(): Promise<ProfileResp> {
+    const profile = await api.auth.removeAvatar()
+    await fetchMe()
+    return profile
+  }
+
   /** 会话在服务端已失效:清空本地状态,由路由守卫送回登录页。 */
   function clear() {
     me.value = null
@@ -83,5 +112,8 @@ export const useAuthStore = defineStore('auth', () => {
     return !permission || permissions.value.has(permission)
   }
 
-  return { me, loaded, permissions, fetchMe, refreshPermissions, login, logout, changePassword, clear, has }
+  return {
+    me, loaded, permissions, fetchMe, refreshPermissions, login, logout, changePassword,
+    updateProfile, uploadAvatar, removeAvatar, clear, has,
+  }
 })

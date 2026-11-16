@@ -1,6 +1,6 @@
 package com.shi.saas.module.system.service;
 
-import com.shi.saas.module.system.dto.UserSensitiveResp;
+import com.shi.saas.module.system.dto.user.UserSensitiveResp;
 import com.shi.saas.framework.audit.FieldChange;
 import com.shi.saas.framework.audit.AuditDiff;
 import com.shi.saas.framework.audit.AuditContext;
@@ -21,14 +21,14 @@ import com.shi.saas.framework.security.SessionLoginSupport;
 import com.shi.saas.framework.security.ShiPrincipal;
 import com.shi.saas.framework.tx.AfterCommit;
 import com.shi.saas.module.system.convert.UserConvert;
-import com.shi.saas.module.system.dto.ForceLogoutResp;
-import com.shi.saas.module.system.dto.ResetPasswordReq;
-import com.shi.saas.module.system.dto.ResetPasswordResp;
-import com.shi.saas.module.system.dto.RoleBrief;
-import com.shi.saas.module.system.dto.UserCreateReq;
-import com.shi.saas.module.system.dto.UserQuery;
-import com.shi.saas.module.system.dto.UserResp;
-import com.shi.saas.module.system.dto.UserUpdateReq;
+import com.shi.saas.module.system.dto.user.ForceLogoutResp;
+import com.shi.saas.module.system.dto.user.ResetPasswordReq;
+import com.shi.saas.module.system.dto.user.ResetPasswordResp;
+import com.shi.saas.module.system.dto.role.RoleBrief;
+import com.shi.saas.module.system.dto.user.UserCreateReq;
+import com.shi.saas.module.system.dto.user.UserQuery;
+import com.shi.saas.module.system.dto.user.UserResp;
+import com.shi.saas.module.system.dto.user.UserUpdateReq;
 import com.shi.saas.module.system.entity.SysRole;
 import com.shi.saas.module.system.entity.SysTenant;
 import com.shi.saas.module.system.entity.SysUser;
@@ -37,6 +37,8 @@ import com.shi.saas.module.system.mapper.SysRoleMapper;
 import com.shi.saas.module.system.mapper.SysTenantMapper;
 import com.shi.saas.module.system.mapper.SysUserMapper;
 import com.shi.saas.module.system.mapper.UserRoleMapper;
+import com.shi.saas.module.system.api.event.UserCreatedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -77,11 +79,12 @@ public class UserService {
     private final PermissionVersionService versions;
     private final SessionLoginSupport sessions;
     private final UserConvert convert;
+    private final ApplicationEventPublisher events;
 
     public UserService(SysUserMapper userMapper, UserRoleMapper userRoleMapper, SysRoleMapper roleMapper,
                        SysDeptMapper deptMapper, SysTenantMapper tenantMapper, PasswordEncoder encoder,
                        PasswordPolicy policy, GrantGuard guard, PermissionVersionService versions,
-                       SessionLoginSupport sessions, UserConvert convert) {
+                       SessionLoginSupport sessions, UserConvert convert, ApplicationEventPublisher events) {
         this.userMapper = userMapper;
         this.userRoleMapper = userRoleMapper;
         this.roleMapper = roleMapper;
@@ -93,6 +96,7 @@ public class UserService {
         this.versions = versions;
         this.sessions = sessions;
         this.convert = convert;
+        this.events = events;
     }
 
     // ------------------------------------------------------------------ 查询
@@ -160,6 +164,9 @@ public class UserService {
         AuditContext.bizId(user.getId());
         AuditContext.changes(AuditDiff.of(null, user));
         AuditContext.changes(AuditDiff.collection("roles", "角色", List.of(), roles.stream().map(SysRole::getCode).toList()));
+        // 事务提交后通知订阅方(外部通讯录同步、初始密码通知)
+        events.publishEvent(new UserCreatedEvent(operator.tenantId(), user.getId(), user.getUsername(),
+                user.getNickname(), user.getDeptId()));
         return view(requireVisible(user.getId()));
     }
 
@@ -396,7 +403,7 @@ public class UserService {
 
     /** 提交的值是否就是"当前值的脱敏展示"——即客户端把看到的脱敏值原样传了回来。 */
     private static boolean isEcho(String submitted, String current, MaskType type) {
-        return current != null && submitted.equals(SensitiveDataMasker.mask(current, type));
+        return SensitiveDataMasker.isMaskedEcho(submitted, current, type);
     }
 
     private static String blankToNull(String value) {

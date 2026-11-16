@@ -19,6 +19,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.stream.Collectors;
 
@@ -58,6 +59,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<R<Void>> handleUnreadable(HttpMessageNotReadableException e) {
         return build(HttpStatus.BAD_REQUEST, R.fail(CommonErrorCode.BAD_REQUEST, "请求体格式不正确"));
+    }
+
+    /**
+     * 容器的 multipart 上限(spring.servlet.multipart.max-file-size)在进入 Controller 之前就生效,
+     * 这里转成统一错误码,避免前端拿到容器默认的 HTML 错误页。
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<R<Void>> handleUploadTooLarge(MaxUploadSizeExceededException e) {
+        return build(HttpStatus.PAYLOAD_TOO_LARGE, R.fail(CommonErrorCode.PAYLOAD_TOO_LARGE));
     }
 
     /** 方法级鉴权(@PreAuthorize)在 Controller 内抛出,不会经过 Security 过滤器链的处理器,这里统一转换为 403。 */
@@ -123,6 +133,12 @@ public class GlobalExceptionHandler {
         }
         if (c == CommonErrorCode.WEAK_PASSWORD.code()) {
             return HttpStatus.BAD_REQUEST;
+        }
+        if (c == CommonErrorCode.PAYLOAD_TOO_LARGE.code()) {
+            return HttpStatus.PAYLOAD_TOO_LARGE;
+        }
+        if (c == CommonErrorCode.UNSUPPORTED_MEDIA_TYPE.code()) {
+            return HttpStatus.UNSUPPORTED_MEDIA_TYPE;
         }
         if (c >= 1000 && c < 1999) {
             return HttpStatus.BAD_REQUEST;

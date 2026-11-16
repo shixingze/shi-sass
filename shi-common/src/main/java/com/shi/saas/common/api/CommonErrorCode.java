@@ -7,6 +7,10 @@ public enum CommonErrorCode implements ErrorCode {
     BAD_REQUEST(1000, "请求参数不合法"),
     NOT_FOUND(1001, "资源不存在"),
     CONFLICT(1002, "资源冲突或已被他人修改"),
+    /** 上传文件超过大小上限;HTTP 413。 */
+    PAYLOAD_TOO_LARGE(1003, "文件大小超出限制"),
+    /** 扩展名不在白名单内,或内容与扩展名不符;HTTP 415。 */
+    UNSUPPORTED_MEDIA_TYPE(1004, "不支持的文件类型"),
     INTERNAL_ERROR(1999, "服务器内部错误"),
 
     UNAUTHORIZED(2000, "未登录或会话已失效"),

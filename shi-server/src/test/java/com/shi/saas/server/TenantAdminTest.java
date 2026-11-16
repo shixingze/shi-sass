@@ -1,6 +1,6 @@
 package com.shi.saas.server;
 
-import com.shi.saas.module.system.service.TenantExpirySweeper;
+import com.shi.saas.module.system.jobs.TenantExpirySweeper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 

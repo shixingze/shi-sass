@@ -1,9 +1,13 @@
 package com.shi.demo.ext;
 
 import com.shi.demo.ext.entity.DemoNote;
+import com.shi.demo.ext.ext.DemoTenantCreatedListener;
 import com.shi.demo.ext.mapper.DemoNoteMapper;
+import com.shi.saas.framework.audit.AuditEnricher;
 import com.shi.saas.framework.tenant.TenantContext;
 import com.shi.saas.framework.tenant.TenantProperties;
+import com.shi.saas.module.system.api.event.TenantCreatedEvent;
+import com.shi.saas.module.system.spi.TenantInitializer;
 import com.shi.saas.test.MySqlTestDatabase;
 import com.shi.saas.test.RedisTestSupport;
 import com.shi.saas.test.TenantIsolationVerifier;
@@ -66,7 +70,7 @@ class DemoExtDbTest {
         List<String> ext = jdbc.queryForList(
                 "SELECT version FROM flyway_schema_history_ext WHERE success = 1 AND type = 'SQL' ORDER BY installed_rank",
                 String.class);
-        assertThat(core).isEqualTo(14);   // 核心迁移 001-014
+        assertThat(core).isEqualTo(17);   // 核心迁移 001-017
         assertThat(ext.stream().map(MigrationVersion::fromVersion).toList())
                 .containsExactly(MigrationVersion.fromVersion("1.0.0.001"));
     }
@@ -122,5 +126,22 @@ class DemoExtDbTest {
                 .run(args.toArray(String[]::new)))
                 .hasStackTraceContaining("扩展迁移违反规则")
                 .hasStackTraceContaining("sys_user");
+    }
+
+    @Test
+    void extensionPointsAreDiscoveredAndUsable() {
+        // 扩展点靠"声明为 Bean"生效,不需要任何注册表
+        assertThat(context.getBeansOfType(TenantInitializer.class)).isNotEmpty();
+        assertThat(context.getBeansOfType(AuditEnricher.class)).isNotEmpty();
+        // ApplicationEventPublisher 是容器本身,不是注册的 Bean;验证事件监听器被发现即可
+        assertThat(context.getBeansOfType(DemoTenantCreatedListener.class)).isNotEmpty();
+
+        // 初始化器在租户上下文里写扩展表:tenant_id 由核心的拦截器自动填充
+        TenantInitializer initializer = context.getBean(TenantInitializer.class);
+        TenantContext.runAs(99L, () ->
+                initializer.initialize(new TenantCreatedEvent(99L, "demo99", "演示租户", 1L, "admin", 1L)));
+
+        TenantContext.runAs(99L, () -> assertThat(noteMapper.selectList(null))
+                .extracting(DemoNote::getTitle).containsExactly("welcome-demo99"));
     }
 }

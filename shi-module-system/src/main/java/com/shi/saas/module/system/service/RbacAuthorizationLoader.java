@@ -6,12 +6,17 @@ import com.shi.saas.framework.tenant.TenantContext;
 import com.shi.saas.module.system.entity.SysTenant;
 import com.shi.saas.module.system.mapper.RbacMapper;
 import com.shi.saas.module.system.mapper.SysTenantMapper;
+import com.shi.saas.module.system.spi.PermissionContext;
+import com.shi.saas.module.system.spi.PermissionContributor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 /**
  * 登录时加载权限(架构文档第 7 节):
@@ -22,15 +27,22 @@ import java.util.function.Supplier;
  * 结果保存在会话里;角色、套餐、用户角色变更会推进权限版本号,在线用户下次请求时由
  * {@code PermissionVersionFilter} 调用本加载器重载,无需重新登录。
  */
+@Slf4j
 @Component
 public class RbacAuthorizationLoader implements AuthorizationLoader {
 
+    /** 权限标识:字母数字下划线,以冒号分段,例如 contract:order:list。 */
+    private static final Pattern PERMISSION = Pattern.compile("[A-Za-z0-9_.-]{1,32}(:[A-Za-z0-9_.-]{1,32}){1,4}");
+
     private final SysTenantMapper tenantMapper;
     private final RbacMapper rbacMapper;
+    private final ObjectProvider<PermissionContributor> contributors;
 
-    public RbacAuthorizationLoader(SysTenantMapper tenantMapper, RbacMapper rbacMapper) {
+    public RbacAuthorizationLoader(SysTenantMapper tenantMapper, RbacMapper rbacMapper,
+                                   ObjectProvider<PermissionContributor> contributors) {
         this.tenantMapper = tenantMapper;
         this.rbacMapper = rbacMapper;
+        this.contributors = contributors;
     }
 
     @Override
@@ -60,6 +72,38 @@ public class RbacAuthorizationLoader implements AuthorizationLoader {
         Set<Long> customDeptIds = customRoleIds.isEmpty()
                 ? Set.of()
                 : new HashSet<>(rbacMapper.selectCustomDeptIds(customRoleIds));
+        contributePermissions(tenantId, userId, permissions);
         return new Snapshot(permissions, new DataScopeGrant(types, customDeptIds));
+    }
+
+    /**
+     * 让扩展点补充权限点。只接受形如 {@code module:resource:action} 的标识,
+     * 长度与字符都受限——补充项会直接进 {@code @ss.has(...)} 的判断,不该出现空格、引号之类的怪东西。
+     */
+    private void contributePermissions(long tenantId, long userId, Set<String> permissions) {
+        List<PermissionContributor> active = contributors.orderedStream().toList();
+        if (active.isEmpty()) {
+            return;
+        }
+        PermissionContext context = new PermissionContext(tenantId, userId, Set.copyOf(permissions));
+        for (PermissionContributor contributor : active) {
+            Set<String> extra = contributor.contribute(context);
+            if (extra == null || extra.isEmpty()) {
+                continue;
+            }
+            int accepted = 0;
+            for (String permission : extra) {
+                if (permission != null && PERMISSION.matcher(permission).matches() && permissions.add(permission)) {
+                    accepted++;
+                } else if (permission != null && !PERMISSION.matcher(permission).matches()) {
+                    log.warn("扩展点返回了非法权限标识,已忽略 contributor={} permission={}",
+                            contributor.getClass().getSimpleName(), permission);
+                }
+            }
+            if (accepted > 0) {
+                log.info("权限补充 tenant={} user={} contributor={} 新增={}", tenantId, userId,
+                        contributor.getClass().getSimpleName(), accepted);
+            }
+        }
     }
 }

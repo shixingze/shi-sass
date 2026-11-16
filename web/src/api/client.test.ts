@@ -165,3 +165,61 @@ describe('api client', () => {
     expect(onUnauthorized).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('file endpoints', () => {
+  it('uploads multipart with the csrf header and without a manual content type', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(ok({ id: '1' }))
+    const client = createApiClient({ fetchImpl, cookieReader: () => 'XSRF-TOKEN=t' })
+    const file = new File([new Uint8Array([1, 2, 3])], 'logo.png', { type: 'image/png' })
+
+    await client.files.upload(file, { bizType: 'avatar' })
+
+    const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('/api/v1/system/files')
+    expect(init.method).toBe('POST')
+    const headers = init.headers as Record<string, string>
+    expect(headers['X-XSRF-TOKEN']).toBe('t')
+    expect(headers['Content-Type']).toBeUndefined()
+    const form = init.body as FormData
+    expect(form.get('file')).toBeInstanceOf(File)
+    expect(form.get('bizType')).toBe('avatar')
+  })
+
+  it('builds download and preview urls', () => {
+    const client = createApiClient()
+    expect(client.files.contentUrl('7')).toBe('/api/v1/system/files/7/content')
+    expect(client.files.contentUrl('7', true)).toBe('/api/v1/system/files/7/content?inline=true')
+  })
+
+  it('sends the file page query and drops empty filters', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(ok({ records: [], total: 0, page: 1, size: 10 }))
+    await createApiClient({ fetchImpl }).files.page({ keyword: '报告', bizType: '', page: 1, size: 10 })
+    expect(fetchImpl.mock.calls[0]?.[0]).toBe('/api/v1/system/files?keyword=%E6%8A%A5%E5%91%8A&page=1&size=10')
+  })
+})
+
+describe('profile and avatar endpoints', () => {
+  it('uploads the avatar as multipart and builds a versioned url', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(ok({ avatar: '9' }))
+    const client = createApiClient({ fetchImpl, cookieReader: () => 'XSRF-TOKEN=t' })
+    const file = new File([new Uint8Array([1, 2])], 'a.png', { type: 'image/png' })
+
+    await client.auth.uploadAvatar(file)
+
+    const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('/api/v1/auth/avatar')
+    expect((init.headers as Record<string, string>)['X-XSRF-TOKEN']).toBe('t')
+    expect((init.body as FormData).get('file')).toBeInstanceOf(File)
+    expect(client.auth.avatarUrl('9')).toBe('/api/v1/auth/avatar?v=9')
+    expect(client.auth.avatarUrl()).toBe('/api/v1/auth/avatar')
+  })
+
+  it('removes the avatar with DELETE', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(ok({ avatar: null }))
+    await createApiClient({ fetchImpl, cookieReader: () => 'XSRF-TOKEN=t' }).auth.removeAvatar()
+
+    const [url, init] = fetchImpl.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('/api/v1/auth/avatar')
+    expect(init.method).toBe('DELETE')
+  })
+})

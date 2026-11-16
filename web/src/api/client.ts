@@ -63,6 +63,11 @@ import type {
   MenuResp,
   MenuCreateReq,
   MenuUpdateReq,
+  FileResp,
+  FileQuery,
+  FileUpdateReq,
+  ProfileResp,
+  ProfileUpdateReq,
 } from './types'
 
 export interface ApiResult<T> {
@@ -77,6 +82,8 @@ export const ErrorCodes = {
   BAD_REQUEST: 1000,
   NOT_FOUND: 1001,
   CONFLICT: 1002,
+  PAYLOAD_TOO_LARGE: 1003,
+  UNSUPPORTED_MEDIA_TYPE: 1004,
   UNAUTHORIZED: 2000,
   FORBIDDEN: 2001,
   LOGIN_FAILED: 2002,
@@ -122,6 +129,7 @@ const TENANTS = `${SYSTEM}/tenants`
 const PACKAGES = `${SYSTEM}/tenant-packages`
 const MENUS = `${SYSTEM}/menus`
 const JOBS = `${SYSTEM}/jobs`
+const FILES = `${SYSTEM}/files`
 const AUDIT = '/api/v1/audit'
 
 /** 查询串:忽略 undefined / null / 空字符串。 */
@@ -143,25 +151,15 @@ function readCookie(name: string, cookies: string): string | undefined {
 }
 
 export function createApiClient(options: ApiClientOptions = {}) {
-  const baseUrl = options.baseUrl ?? ''
+  // 同源反代时 VITE_API_BASE 留空,请求就是 /api/v1/...;
+  // 需要换源或挂子路径时在构建前设置,见 src/env.d.ts 与 docs/14-deployment-ops.md。
+  const configured = import.meta.env?.VITE_API_BASE?.trim()
+  const baseUrl = options.baseUrl ?? (configured ? configured.replace(/\/+$/, '') : '')
   const doFetch = options.fetchImpl ?? ((...args: Parameters<typeof fetch>) => fetch(...args))
   const cookies = options.cookieReader ?? (() => (typeof document === 'undefined' ? '' : document.cookie))
 
-  async function request<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
-    const headers: Record<string, string> = { Accept: 'application/json' }
-    if (body !== undefined) headers['Content-Type'] = 'application/json'
-    if (method !== 'GET') {
-      const token = readCookie('XSRF-TOKEN', cookies())
-      if (token) headers['X-XSRF-TOKEN'] = token
-    }
-
-    const response = await doFetch(`${baseUrl}${path}`, {
-      method,
-      headers,
-      credentials: 'include',
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-
+  /** 统一解包:权限刷新通知、业务错误码、traceId 都在这里处理。 */
+  async function unwrap<T>(response: Response): Promise<T> {
     if (response.headers.get('X-Permission-Refreshed') === 'true') {
       options.onPermissionRefreshed?.()
     }
@@ -179,6 +177,40 @@ export function createApiClient(options: ApiClientOptions = {}) {
       throw new ApiError(payload.code, payload.message, response.status, payload.traceId)
     }
     return payload.data
+  }
+
+  function withCsrf(headers: Record<string, string>): Record<string, string> {
+    const token = readCookie('XSRF-TOKEN', cookies())
+    if (token) headers['X-XSRF-TOKEN'] = token
+    return headers
+  }
+
+  async function request<T>(method: HttpMethod, path: string, body?: unknown): Promise<T> {
+    const headers: Record<string, string> = { Accept: 'application/json' }
+    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    if (method !== 'GET') withCsrf(headers)
+
+    const response = await doFetch(`${baseUrl}${path}`, {
+      method,
+      headers,
+      credentials: 'include',
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+    return unwrap<T>(response)
+  }
+
+  /**
+   * multipart 上传:不要手动设置 Content-Type,否则浏览器无法带上 boundary。
+   * CSRF 头、Cookie 与错误码处理与 JSON 请求一致。
+   */
+  async function requestForm<T>(path: string, form: FormData): Promise<T> {
+    const response = await doFetch(`${baseUrl}${path}`, {
+      method: 'POST',
+      headers: withCsrf({ Accept: 'application/json' }),
+      credentials: 'include',
+      body: form,
+    })
+    return unwrap<T>(response)
   }
 
   /** 登录前确保已有 CSRF Cookie(后端对登录接口同样校验 CSRF)。 */
@@ -199,6 +231,18 @@ export function createApiClient(options: ApiClientOptions = {}) {
       tenants: () => request<TenantOption[]>('GET', '/api/v1/auth/tenants'),
       logout: () => request<null>('POST', '/api/v1/auth/logout'),
       me: () => request<MeResp>('GET', '/api/v1/auth/me'),
+      /** 个人资料:只含自己的信息,邮箱与手机号脱敏。 */
+      profile: () => request<ProfileResp>('GET', '/api/v1/auth/profile'),
+      updateProfile: (req: ProfileUpdateReq) => request<ProfileResp>('PUT', '/api/v1/auth/profile', req),
+      /** 头像地址:带 v=<文件ID> 作为版本,换头像后能绕过浏览器缓存。 */
+      avatarUrl: (version?: string | null) =>
+        `${baseUrl}/api/v1/auth/avatar${version ? `?v=${encodeURIComponent(version)}` : ''}`,
+      uploadAvatar: (file: File) => {
+        const form = new FormData()
+        form.append('file', file)
+        return requestForm<ProfileResp>('/api/v1/auth/avatar', form)
+      },
+      removeAvatar: () => request<ProfileResp>('DELETE', '/api/v1/auth/avatar'),
       changePassword: (req: ChangePasswordReq) => request<null>('POST', '/api/v1/auth/password', req),
     },
     depts: {
@@ -274,6 +318,24 @@ export function createApiClient(options: ApiClientOptions = {}) {
       /** 立即异步执行一次;结果在执行日志里看。 */
       run: (id: string) => request<null>('POST', `${JOBS}/${id}/run`),
       logs: (query: JobLogQuery = {}) => request<PageResult<JobLogResp>>('GET', `${JOBS}/logs${toQuery(query)}`),
+    },
+    files: {
+      page: (query: FileQuery = {}) => request<PageResult<FileResp>>('GET', `${FILES}${toQuery(query)}`),
+      get: (id: string) => request<FileResp>('GET', `${FILES}/${id}`),
+      /** 上传单个文件;bizType / bizId 用于把附件挂到业务对象上。 */
+      upload: (file: File, meta: { bizType?: string; bizId?: string; remark?: string } = {}) => {
+        const form = new FormData()
+        form.append('file', file)
+        if (meta.bizType) form.append('bizType', meta.bizType)
+        if (meta.bizId) form.append('bizId', meta.bizId)
+        if (meta.remark) form.append('remark', meta.remark)
+        return requestForm<FileResp>(FILES, form)
+      },
+      update: (id: string, req: FileUpdateReq) => request<FileResp>('PUT', `${FILES}/${id}`, req),
+      remove: (id: string) => request<null>('DELETE', `${FILES}/${id}`),
+      /** 下载 / 预览地址:带 Cookie 的同源 GET,inline=true 仅对图片与 PDF 生效。 */
+      contentUrl: (id: string, inline = false) =>
+        `${baseUrl}${FILES}/${id}/content${inline ? '?inline=true' : ''}`,
     },
     security: {
       check: () => request<SecurityCheckReport>('GET', `${SYSTEM}/security-check`),

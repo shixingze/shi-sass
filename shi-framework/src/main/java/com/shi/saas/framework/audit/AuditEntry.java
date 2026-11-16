@@ -24,5 +24,7 @@ public record AuditEntry(
         String traceId,
         int resultCode,
         String errorMessage,
-        int durationMs) {
+        int durationMs,
+        /** 由 {@link AuditEnricher} 补充的上下文;没有补充时为空 Map。 */
+        Map<String, Object> context) {
 }

@@ -26,6 +26,8 @@ public class SysAuditLog extends AppendOnlyEntity {
     private String requestParams;
     /** JSON 文本:[{field,label,old,new,level}]。 */
     private String changes;
+    /** JSON 文本:扩展点(AuditEnricher)补充的上下文,不参与检索。 */
+    private String context;
     private String clientIp;
     private String userAgent;
     private String traceId;

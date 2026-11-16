@@ -18,9 +18,11 @@ public class ShiAuditAutoConfiguration {
     /** 基础设施 Bean:必须是 static + ROLE_INFRASTRUCTURE,自动代理创建器才会把它当作切面。 */
     @Bean
     @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
-    public static Advisor shiAuditAdvisor(ObjectProvider<AuditSink> sinks) {
+    public static Advisor shiAuditAdvisor(ObjectProvider<AuditSink> sinks,
+                                          ObjectProvider<AuditEnricher> enrichers) {
         DefaultPointcutAdvisor advisor = new DefaultPointcutAdvisor(
-                AnnotationMatchingPointcut.forMethodAnnotation(AuditLog.class), new AuditInterceptor(sinks));
+                AnnotationMatchingPointcut.forMethodAnnotation(AuditLog.class),
+                new AuditInterceptor(sinks, enrichers));
         advisor.setOrder(100);
         return advisor;
     }

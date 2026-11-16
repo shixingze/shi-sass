@@ -28,4 +28,10 @@ class ArchitectureTest {
 
     @ArchTest
     static final ArchRule highLevelsAreStrings = SensitiveFieldArchRule.HIGH_LEVELS_REQUIRE_STRING;
+
+    @ArchTest
+    static final ArchRule writeEndpointsMustBeAudited = ShiArchRules.WRITE_ENDPOINTS_MUST_BE_AUDITED;
+
+    @ArchTest
+    static final ArchRule modulesMustNotExposeInternals = ShiArchRules.MODULES_MUST_NOT_EXPOSE_INTERNALS;
 }

@@ -38,8 +38,29 @@ function backend(state: State) {
       if (state.me) state.me = { ...state.me, mustChangePassword: false }
       return null
     },
+    'GET /api/v1/auth/profile': () => profileOf(state),
+    'PUT /api/v1/auth/profile': (call) => {
+      const body = call.body as { nickname?: string }
+      if (state.me && body.nickname) state.me = { ...state.me, nickname: body.nickname }
+      return profileOf(state)
+    },
     'GET /api/v1/system/depts': () => state.depts ?? [],
   })
+}
+
+/** 个人资料:联系方式固定返回脱敏值,用来验证"原样回传不覆盖真实值"的前端行为。 */
+function profileOf(state: State) {
+  return {
+    userId: state.me?.userId ?? '10',
+    username: state.me?.username ?? 'boss',
+    nickname: state.me?.nickname ?? '管理员',
+    avatar: state.me?.avatar ?? null,
+    email: 'b***@example.com',
+    mobile: '138****8000',
+    tenantName: '平台',
+    deptName: '平台总部',
+    lastLoginAt: '2026-10-20T02:00:00',
+  }
 }
 
 /**
@@ -280,5 +301,37 @@ describe('permissions in the UI', () => {
     await router.push('/no/such/page')
     await settle(router)
     expect(host.textContent).toContain('页面不存在')
+  })
+})
+
+describe('personal profile', () => {
+  it('edits the current user profile from the user menu and skips untouched masked contacts', async () => {
+    const state: State = { me: me([]) }
+    const api = backend(state)
+    const { router, host } = mountApp('/dashboard')
+    await settle(router)
+
+    host.querySelector<HTMLButtonElement>('[data-testid="user-area"]')!.click()
+    await settle(router)
+    host.querySelector<HTMLButtonElement>('[data-testid="profile-open"]')!.click()
+    await settle(router)
+
+    const modal = document.body.querySelector<HTMLElement>('.ant-modal')!
+    expect(modal.textContent).toContain('个人资料')
+    const avatarBox = modal.querySelector<HTMLElement>('[data-testid="profile-avatar"]')!
+    expect(avatarBox.textContent).toContain('更换头像')
+    const nickname = modal.querySelector<HTMLInputElement>('[data-testid="profile-nickname"]')!
+    expect(nickname.value).toBe('管理员')
+    // 联系方式脱敏回显:不编辑就不该进入请求体
+    expect(modal.querySelector<HTMLInputElement>('[data-testid="profile-email"]')!.value).toBe('b***@example.com')
+    expect(modal.querySelector<HTMLInputElement>('[data-testid="profile-mobile"]')!.value).toBe('138****8000')
+
+    nickname.value = '平台管理员'
+    nickname.dispatchEvent(new Event('input', { bubbles: true }))
+    modal.querySelector<HTMLElement>('.ant-btn-primary')!.click()
+    await settle(router)
+
+    expect(api.called('PUT', '/api/v1/auth/profile')[0]?.body).toEqual({ nickname: '平台管理员' })
+    expect(host.querySelector('[data-testid="user-name"]')?.textContent).toContain('平台管理员')
   })
 })

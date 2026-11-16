@@ -61,6 +61,12 @@ public record ShiPrincipal(
                 username, newNickname, newDeptId, mustChangePassword, newPermissions, newDataScope, permVersion);
     }
 
+    /** 个人资料变更:只更新展示信息,授权与权限版本保持不变。 */
+    public ShiPrincipal withProfile(String newNickname, Long newDeptId) {
+        return new ShiPrincipal(tenantId, actorType, actorId, onBehalfOf, delegationId,
+                username, newNickname, newDeptId, mustChangePassword, permissions, dataScope, permVersion);
+    }
+
     public long userId() {
         return actorId;
     }

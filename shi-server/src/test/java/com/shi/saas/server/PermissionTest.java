@@ -283,8 +283,11 @@ class PermissionTest {
         List<String> violations = EndpointSecurityVerifier.verify(context, Set.of(
                 "/api/v1/auth/csrf",       // 登录前获取 CSRF Cookie
                 "/api/v1/auth/login",      // 登录前
+                "/api/v1/auth/tenants",    // 登录页的租户下拉:登录前,只返回启用租户的编码与名称
                 "/api/v1/auth/logout",     // 仅需登录:个人账号接口
                 "/api/v1/auth/me",
+                "/api/v1/auth/profile",    // 仅需登录:查看/修改自己的资料,不涉及他人
+                "/api/v1/auth/avatar",     // 仅需登录:自己的头像(读取/更换/移除)
                 "/api/v1/auth/password"));
         assertThat(violations).isEmpty();
     }

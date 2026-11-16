@@ -314,6 +314,8 @@ html[data-theme='dark'] {
   padding: 0 16px;
   font-size: 14px;
   font-weight: 500;
+  /* antd Header 默认 line-height: 64px,会被内部的行内按钮继承,导致按钮贴着基线、看着不居中 */
+  line-height: 1.5;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -364,6 +366,47 @@ html[data-theme='dark'] {
   gap: 8px;
   margin-left: auto;
   padding-right: 8px;
+  line-height: 1;
+}
+
+/*
+ * 顶栏图标按钮:固定 32×32,图标用 flex 居中。
+ * 不用 antd 的圆形文字按钮:图标在它的 #icon 槽里受行内基线影响,视觉上会偏左上,
+ * 而且不同图标(dashed / 线框)自带 vertical-align,很难对齐。
+ */
+.shi-header__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--shi-text-secondary);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+.shi-header__icon-btn:hover {
+  background: var(--shi-surface-hover);
+  color: var(--shi-text);
+}
+.shi-header__icon-btn:focus-visible {
+  outline: 2px solid var(--shi-primary);
+  outline-offset: 1px;
+}
+.shi-header__icon-btn svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+.shi-header__icon-btn .anticon {
+  display: flex;
+  font-size: 20px;
 }
 
 /* ================== 内容区 ================== */

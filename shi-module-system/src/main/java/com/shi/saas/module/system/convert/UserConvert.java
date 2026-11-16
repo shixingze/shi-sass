@@ -1,8 +1,8 @@
 package com.shi.saas.module.system.convert;
 
 import com.shi.saas.framework.mapstruct.ShiMapperConfig;
-import com.shi.saas.module.system.dto.RoleBrief;
-import com.shi.saas.module.system.dto.UserResp;
+import com.shi.saas.module.system.dto.role.RoleBrief;
+import com.shi.saas.module.system.dto.user.UserResp;
 import com.shi.saas.module.system.entity.SysRole;
 import com.shi.saas.module.system.entity.SysUser;
 import org.mapstruct.Mapper;

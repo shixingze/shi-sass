@@ -1,7 +1,7 @@
 package com.shi.saas.module.system.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.shi.saas.module.system.dto.NavMenuResp;
+import com.shi.saas.module.system.dto.auth.NavMenuResp;
 import com.shi.saas.module.system.entity.SysMenu;
 import com.shi.saas.module.system.mapper.SysMenuMapper;
 import org.springframework.stereotype.Service;

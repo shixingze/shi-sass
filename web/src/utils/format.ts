@@ -46,3 +46,18 @@ export function localInputToUtc(value: string | null | undefined): string | unde
 }
 
 export const MENU_TYPE_LABELS: Record<number, string> = { 1: '目录', 2: '菜单', 3: '按钮' }
+
+/** 字节数 → 易读大小(后端 long 序列化为字符串,这里统一转成数字)。 */
+export function formatBytes(value: string | number | null | undefined): string {
+  const bytes = Number(value ?? 0)
+  if (!Number.isFinite(bytes) || bytes <= 0) return '-'
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  let size = bytes
+  let index = 0
+  while (size >= 1024 && index < units.length - 1) {
+    size /= 1024
+    index += 1
+  }
+  const text = index === 0 || size >= 10 ? String(Math.round(size)) : size.toFixed(1)
+  return `${text} ${units[index]}`
+}

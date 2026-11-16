@@ -20,5 +20,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
+    // ant-design-vue 的整页挂载在慢机器上单个用例可到 5s 以上(默认超时就是 5s),
+    // 全量跑时容易偶发超时;这里放宽到 15s,真正的死循环仍然会失败。
+    testTimeout: 15000,
+    hookTimeout: 15000,
   },
 })

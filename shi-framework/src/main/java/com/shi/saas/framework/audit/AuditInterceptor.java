@@ -46,12 +46,14 @@ public class AuditInterceptor implements MethodInterceptor {
     private static final int MAX_VALUE = 200;
 
     private final ObjectProvider<AuditSink> sinks;
+    private final ObjectProvider<AuditEnricher> enrichers;
     private final SpelExpressionParser parser = new SpelExpressionParser();
     private final DefaultParameterNameDiscoverer names = new DefaultParameterNameDiscoverer();
     private final Map<String, Expression> expressions = new ConcurrentHashMap<>();
 
-    public AuditInterceptor(ObjectProvider<AuditSink> sinks) {
+    public AuditInterceptor(ObjectProvider<AuditSink> sinks, ObjectProvider<AuditEnricher> enrichers) {
         this.sinks = sinks;
+        this.enrichers = enrichers;
     }
 
     @Override
@@ -134,7 +136,8 @@ public class AuditInterceptor implements MethodInterceptor {
                 truncate(client.ip(), 45), truncate(client.userAgent(), 255),
                 truncate(MDC.get(TraceIdFilter.MDC_KEY), 64),
                 resultCode, truncate(error, 500),
-                (int) ((System.nanoTime() - start) / 1_000_000));
+                (int) ((System.nanoTime() - start) / 1_000_000),
+                enrich(meta, truncate(bizId, 64)));
 
         boolean any = false;
         for (AuditSink sink : sinks.orderedStream().toList()) {
@@ -150,6 +153,28 @@ public class AuditInterceptor implements MethodInterceptor {
             log.info("审计 tenant={} user={} {}/{} biz={}:{} result={}", entry.tenantId(), entry.username(),
                     entry.module(), entry.action(), entry.bizType(), entry.bizId(), entry.resultCode());
         }
+    }
+
+    /**
+     * 逐个调用扩展点补充上下文。任何一个抛异常都只记日志:补充失败不能影响业务结果,
+     * 也不能让这条审计丢掉。
+     */
+    private Map<String, Object> enrich(AuditLog meta, String bizId) {
+        List<AuditEnricher> ordered = enrichers.orderedStream().toList();
+        if (ordered.isEmpty()) {
+            return Map.of();
+        }
+        AuditEnrichment target = new AuditEnrichment(meta.module(), meta.action(),
+                blankToNull(meta.bizType()), bizId);
+        for (AuditEnricher enricher : ordered) {
+            try {
+                enricher.enrich(target);
+            } catch (RuntimeException e) {
+                log.warn("审计上下文补充失败 enricher={} module={} action={}",
+                        enricher.getClass().getSimpleName(), meta.module(), meta.action(), e);
+            }
+        }
+        return target.attributes();
     }
 
     private String evaluateBizId(AuditLog meta, Method method, Object[] args, Object result) {

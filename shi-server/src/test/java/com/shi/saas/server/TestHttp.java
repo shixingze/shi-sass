@@ -3,6 +3,7 @@ package com.shi.saas.server;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.CookieManager;
 import java.net.CookiePolicy;
@@ -13,6 +14,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -84,6 +86,35 @@ final class TestHttp {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(base + path)).DELETE();
         cookie("XSRF-TOKEN").ifPresent(token -> builder.header("X-XSRF-TOKEN", token));
         return send(builder);
+    }
+
+    /**
+     * multipart/form-data 上传:附加普通字段 + 一个名为 file 的文件。
+     * 浏览器不会为 multipart 设置固定的 Content-Type(需要 boundary),这里手动拼装。
+     */
+    Response upload(String path, Map<String, String> fields, String filename, String contentType, byte[] content) {
+        String boundary = "----shiTest" + System.nanoTime();
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        for (Map.Entry<String, String> field : fields.entrySet()) {
+            writeText(body, "--" + boundary + "\r\n");
+            writeText(body, "Content-Disposition: form-data; name=\"" + field.getKey() + "\"\r\n\r\n");
+            writeText(body, field.getValue() + "\r\n");
+        }
+        writeText(body, "--" + boundary + "\r\n");
+        writeText(body, "Content-Disposition: form-data; name=\"file\"; filename=\"" + filename + "\"\r\n");
+        writeText(body, "Content-Type: " + contentType + "\r\n\r\n");
+        body.writeBytes(content);
+        writeText(body, "\r\n--" + boundary + "--\r\n");
+
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(base + path))
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()));
+        cookie("XSRF-TOKEN").ifPresent(token -> builder.header("X-XSRF-TOKEN", token));
+        return send(builder);
+    }
+
+    private static void writeText(ByteArrayOutputStream out, String text) {
+        out.writeBytes(text.getBytes(StandardCharsets.UTF_8));
     }
 
     /** 浏览器通常先请求任意 GET 拿到 CSRF Cookie。 */

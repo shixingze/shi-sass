@@ -25,6 +25,14 @@ public final class SensitiveDataMasker {
         return level == Level.CONFIDENTIAL ? MaskType.PARTIAL : MaskType.FULL;
     }
 
+    /**
+     * 提交值是否就是当前值的脱敏回显。前端把接口返回的脱敏值原样回传时表示"不修改",
+     * 业务层据此跳过该字段,避免把真实值覆盖成 {@code a***@x.com}。
+     */
+    public static boolean isMaskedEcho(String submitted, String current, MaskType type) {
+        return submitted != null && current != null && submitted.equals(mask(current, type));
+    }
+
     public static String mask(String value, MaskType type) {
         if (value == null || value.isEmpty() || type == null || type == MaskType.NONE || type == MaskType.DEFAULT) {
             return value;

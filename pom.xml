@@ -13,10 +13,19 @@
 
     <groupId>com.shi</groupId>
     <artifactId>shi-saas</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>1.0.0</version>
     <packaging>pom</packaging>
     <name>shi-saas</name>
     <description>可长期升级、安全可验证、变更可信的企业级多租户底座</description>
+
+    <licenses>
+        <license>
+            <name>MIT License</name>
+            <url>https://opensource.org/licenses/MIT</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+    <inceptionYear>2026</inceptionYear>
 
     <modules>
         <module>shi-common</module>
@@ -39,6 +48,9 @@
         <springdoc.version>2.9.1</springdoc.version>
         <archunit.version>1.5.1</archunit.version>
         <shedlock.version>6.10.0</shedlock.version>
+
+        <!-- 兼容性检查的基线版本:发布新版本时用 -Djapicmp.baseline=上一个版本 指定。 -->
+        <japicmp.baseline>1.0.0</japicmp.baseline>
     </properties>
 
     <dependencyManagement>
@@ -138,5 +150,114 @@
                 </plugin>
             </plugins>
         </pluginManagement>
+
+        <plugins>
+            <!--
+              库制品必须带源码包:使用者调试 starter 时能看到真实代码,而不是反编译。
+              javadoc 与签名放到 release profile,避免日常构建变慢。
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-source-plugin</artifactId>
+                <version>3.3.1</version>
+                <executions>
+                    <execution>
+                        <id>attach-sources</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>jar-no-fork</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
     </build>
+
+    <profiles>
+        <!--
+          发布用:mvn -P release deploy
+          - javadoc 包:制品仓库要求,也让使用者能在 IDE 里看文档
+          - GPG 签名:中央仓库强制,私服可去掉(见 docs/14-deployment-ops.md)
+        -->
+        <profile>
+            <id>release</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                        <version>3.6.3</version>
+                        <configuration>
+                            <doclint>none</doclint>
+                            <quiet>true</quiet>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>attach-javadocs</id>
+                                <goals>
+                                    <goal>jar</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <version>3.1.0</version>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>sign</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!--
+          二进制兼容检查:mvn -P compat verify -Djapicmp.baseline=上一个已发布版本
+          只对契约模块(framework / module-system / starter)检查,核心是 api/spi 包不乱改。
+          首次发布没有基线,默认跳过,属预期。
+        -->
+        <profile>
+            <id>compat</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>com.github.siom79.japicmp</groupId>
+                        <artifactId>japicmp-maven-plugin</artifactId>
+                        <version>0.18.5</version>
+                        <configuration>
+                            <oldVersion>
+                                <dependency>
+                                    <groupId>com.shi</groupId>
+                                    <artifactId>${project.artifactId}</artifactId>
+                                    <version>${japicmp.baseline}</version>
+                                </dependency>
+                            </oldVersion>
+                            <newVersion>
+                                <file>
+                                    <path>${project.build.directory}/${project.build.finalName}.jar</path>
+                                </file>
+                            </newVersion>
+                            <parameter>
+                                <onlyModified>true</onlyModified>
+                                <breakBuildOnBinaryIncompatibleModifications>true</breakBuildOnBinaryIncompatibleModifications>
+                                <breakBuildOnSourceIncompatibleModifications>false</breakBuildOnSourceIncompatibleModifications>
+                                <includes>
+                                    <include>com.shi.saas.*.spi.*</include>
+                                    <include>com.shi.saas.*.api.*</include>
+                                </includes>
+                            </parameter>
+                            <skip>false</skip>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

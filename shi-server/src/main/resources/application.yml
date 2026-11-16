@@ -26,8 +26,21 @@ spring:
   jackson:
     time-zone: UTC
     default-property-inclusion: non_null
+  servlet:
+    multipart:
+      # 略大于 shi.storage.max-file-size:让超限由应用返回统一错误码(1003),
+      # 而不是容器直接拒绝、前端拿到 HTML 错误页
+      max-file-size: ${SHI_UPLOAD_MAX_FILE_SIZE:25MB}
+      max-request-size: ${SHI_UPLOAD_MAX_REQUEST_SIZE:30MB}
 
 shi:
+  # 文件存储(文档 10)。默认本地磁盘;接入对象存储时实现 FileStorage 并改 type。
+  storage:
+    type: ${SHI_STORAGE_TYPE:local}
+    max-file-size: ${SHI_STORAGE_MAX_FILE_SIZE:20MB}
+    local:
+      # 生产务必指向独立数据盘;多节点部署必须使用共享卷,否则 A 节点上传的文件 B 节点下载不到
+      root: ${SHI_STORAGE_ROOT:./data/files}
   flyway:
     enabled: true
     # 迁移账号(DDL 权限)。不设置则退回使用应用数据源;生产务必分离
@@ -70,11 +83,23 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        # metrics 用于排障(线程、连接池、HTTP);/actuator/** 在非开发环境被安全链整体拒绝,
+        # 只有 /actuator/health 放行给探针。需要 Prometheus 抓取时自行引入
+        # micrometer-registry-prometheus,见 docs/14-deployment-ops.md。
+        include: health,info,metrics
   endpoint:
     health:
       probes:
         enabled: true
+  info:
+    env:
+      enabled: true
+
+# 版本号来自 pom,不用手工维护;GET /actuator/info 可见
+info:
+  app:
+    name: shi-saas
+    version: @project.version@
 
 springdoc:
   api-docs:

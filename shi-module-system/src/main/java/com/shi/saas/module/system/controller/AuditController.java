@@ -2,11 +2,11 @@ package com.shi.saas.module.system.controller;
 
 import com.shi.saas.common.api.PageResult;
 import com.shi.saas.common.api.R;
-import com.shi.saas.module.system.dto.AuditLogQuery;
-import com.shi.saas.module.system.dto.AuditLogResp;
-import com.shi.saas.module.system.dto.HistoryQuery;
-import com.shi.saas.module.system.dto.LoginLogQuery;
-import com.shi.saas.module.system.dto.LoginLogResp;
+import com.shi.saas.module.system.dto.audit.AuditLogQuery;
+import com.shi.saas.module.system.dto.audit.AuditLogResp;
+import com.shi.saas.module.system.dto.audit.HistoryQuery;
+import com.shi.saas.module.system.dto.audit.LoginLogQuery;
+import com.shi.saas.module.system.dto.audit.LoginLogResp;
 import com.shi.saas.module.system.service.AuditQueryService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;

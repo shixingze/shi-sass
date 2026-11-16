@@ -27,17 +27,16 @@ describe('globalSpin store', () => {
     store.show({ auto: true })
 
     expect(store.spinning).toBe(true)
-    // 初始 ptg = -10 → 显示为 0%
-    expect(store.percent).toBe(-10)
+    // 打开时 percent 归零;自动动画从 -10 起步,前两个 tick 仍是负数,由组件侧 clamp 成 0% 显示
+    expect(store.percent).toBe(0)
 
-    // 推进到 100 步(10 个 tick,每个 100ms)
+    // 推进到 1000ms(10 个 tick,每个 100ms):ptg = -10 + 50 = 40
     vi.advanceTimersByTime(1000)
-    // ptg = 40
     expect(store.percent).toBe(40)
     expect(store.spinning).toBe(true)
 
-    // 再推进到 100 步后 ptg 应已越过 120 并自动关闭
-    vi.advanceTimersByTime(1500)
+    // 再推进 2000ms:ptg = 40 + 100 = 140,越过 120 的那一拍自动关闭并归零
+    vi.advanceTimersByTime(2000)
     expect(store.spinning).toBe(false)
     expect(store.percent).toBe(0)
   })
@@ -52,14 +51,19 @@ describe('globalSpin store', () => {
     expect(store.spinning).toBe(false)
   })
 
-  it('clearAuto cancels the previous show(auto) animation', () => {
+  it('show() cancels the previous auto animation instead of stacking timers', () => {
     const store = useGlobalSpinStore()
     store.show({ auto: true })
     vi.advanceTimersByTime(300)
     expect(store.spinning).toBe(true)
 
-    vi.advanceTimersByTime(5_000)
-    // 单纯靠 clearAuto 不应自动关闭;需要手动 close
+    // 再 show 一次(手动模式):内部的 clearAuto 应该停掉上一个自动计时器
+    store.show()
     expect(store.spinning).toBe(true)
+
+    vi.advanceTimersByTime(5_000)
+    // 旧的自动动画已取消:既不会自己关闭,也不会偷偷推高 percent
+    expect(store.spinning).toBe(true)
+    expect(store.percent).toBe(0)
   })
 })

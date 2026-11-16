@@ -19,16 +19,16 @@ import com.shi.saas.framework.security.SessionLoginSupport;
 import com.shi.saas.framework.tenant.TenantContext;
 import com.shi.saas.framework.tx.AfterCommit;
 import com.shi.saas.module.system.convert.TenantConvert;
-import com.shi.saas.module.system.dto.ResetPasswordResp;
-import com.shi.saas.module.system.dto.StatusReq;
-import com.shi.saas.module.system.dto.TenantAdminResetReq;
-import com.shi.saas.module.system.dto.TenantAdminResp;
-import com.shi.saas.module.system.dto.TenantCreateReq;
-import com.shi.saas.module.system.dto.TenantCreateResp;
-import com.shi.saas.module.system.dto.TenantOptionResp;
-import com.shi.saas.module.system.dto.TenantQuery;
-import com.shi.saas.module.system.dto.TenantResp;
-import com.shi.saas.module.system.dto.TenantUpdateReq;
+import com.shi.saas.module.system.dto.user.ResetPasswordResp;
+import com.shi.saas.module.system.dto.common.StatusReq;
+import com.shi.saas.module.system.dto.tenant.TenantAdminResetReq;
+import com.shi.saas.module.system.dto.tenant.TenantAdminResp;
+import com.shi.saas.module.system.dto.tenant.TenantCreateReq;
+import com.shi.saas.module.system.dto.tenant.TenantCreateResp;
+import com.shi.saas.module.system.dto.tenant.TenantOptionResp;
+import com.shi.saas.module.system.dto.tenant.TenantQuery;
+import com.shi.saas.module.system.dto.tenant.TenantResp;
+import com.shi.saas.module.system.dto.tenant.TenantUpdateReq;
 import com.shi.saas.module.system.entity.SysDept;
 import com.shi.saas.module.system.entity.SysRole;
 import com.shi.saas.module.system.entity.SysTenant;
@@ -43,6 +43,10 @@ import com.shi.saas.module.system.mapper.SysUserMapper;
 import com.shi.saas.module.system.mapper.UserRoleMapper;
 import com.shi.saas.module.system.policy.PasswordPolicy;
 import com.shi.saas.module.system.policy.PlatformGuard;
+import com.shi.saas.module.system.api.event.TenantCreatedEvent;
+import com.shi.saas.module.system.spi.TenantInitializer;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -84,12 +88,15 @@ public class TenantService {
     private final PermissionVersionService versions;
     private final SessionLoginSupport sessions;
     private final TenantConvert convert;
+    private final ObjectProvider<TenantInitializer> initializers;
+    private final ApplicationEventPublisher events;
 
     public TenantService(SysTenantMapper tenantMapper, SysTenantPackageMapper packageMapper,
                          PackageMenuMapper packageMenuMapper, SysDeptMapper deptMapper, SysRoleMapper roleMapper,
                          SysUserMapper userMapper, UserRoleMapper userRoleMapper, PasswordEncoder encoder,
                          PasswordPolicy policy, TenantAuthorizationSync sync, PermissionVersionService versions,
-                         SessionLoginSupport sessions, TenantConvert convert) {
+                         SessionLoginSupport sessions, TenantConvert convert,
+                         ObjectProvider<TenantInitializer> initializers, ApplicationEventPublisher events) {
         this.tenantMapper = tenantMapper;
         this.packageMapper = packageMapper;
         this.packageMenuMapper = packageMenuMapper;
@@ -103,6 +110,8 @@ public class TenantService {
         this.versions = versions;
         this.sessions = sessions;
         this.convert = convert;
+        this.initializers = initializers;
+        this.events = events;
     }
 
     // ------------------------------------------------------------------ 查询
@@ -181,16 +190,27 @@ public class TenantService {
 
         List<Long> menuIds = packageMenuMapper.selectMenuIds(pkg.getId());
         String nickname = req.adminNickname() == null || req.adminNickname().isBlank() ? "租户管理员" : req.adminNickname().trim();
-        TenantContext.runAs(tenant.getId(), () -> seed(tenant, menuIds, username, nickname, password));
+        // 种子数据与扩展初始化在同一事务、同一租户上下文里:扩展失败则整个租户回滚,不留半个租户
+        TenantCreatedEvent created = TenantContext.runAs(tenant.getId(), () -> {
+            long rootDeptId = seed(tenant, menuIds, username, nickname, password);
+            TenantCreatedEvent event = new TenantCreatedEvent(tenant.getId(), tenant.getCode(), tenant.getName(),
+                    pkg.getId(), username, rootDeptId);
+            for (TenantInitializer initializer : initializers.orderedStream().toList()) {
+                initializer.initialize(event);
+            }
+            return event;
+        });
 
         AuditContext.bizId(tenant.getId());
         AuditContext.changes(AuditDiff.of(null, tenant));
         AuditContext.changes(AuditDiff.collection("admin", "初始管理员", List.of(), List.of(username)));
+        // 事务提交后通知订阅方(外部系统建租户、发开通通知);监听器失败只记日志,不影响已提交的租户
+        events.publishEvent(created);
         return new TenantCreateResp(view(tenant), username, generated ? password : null);
     }
 
     /** 在新租户的上下文里创建根部门、内置管理员角色及其菜单、初始管理员。 */
-    private void seed(SysTenant tenant, Collection<Long> menuIds, String username, String nickname, String password) {
+    private long seed(SysTenant tenant, Collection<Long> menuIds, String username, String nickname, String password) {
         long tenantId = tenant.getId();
 
         SysDept root = new SysDept();
@@ -223,6 +243,7 @@ public class TenantService {
         user.setFailedLoginCount(0);
         userMapper.insert(user);
         userRoleMapper.insert(tenantId, user.getId(), admin.getId());
+        return root.getId();
     }
 
     // ------------------------------------------------------------------ 修改 / 状态 / 删除

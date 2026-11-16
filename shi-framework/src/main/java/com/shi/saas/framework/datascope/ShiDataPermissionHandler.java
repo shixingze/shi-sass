@@ -28,6 +28,24 @@ import java.util.stream.Collectors;
 public class ShiDataPermissionHandler implements MultiDataPermissionHandler {
 
     private final Map<String, Optional<DataScope>> cache = new ConcurrentHashMap<>();
+    /**
+     * 用 Supplier 而不是直接注入 List:Provider 往往依赖 Mapper,而 Mapper 依赖本拦截器。
+     * 在 Bean 创建期就取它们会形成循环依赖,所以推迟到第一次查询时再解析。
+     */
+    private final java.util.function.Supplier<List<DataScopeProvider>> providers;
+
+    public ShiDataPermissionHandler() {
+        this(List.of());
+    }
+
+    /** @param providers 扩展点,按 Bean 顺序执行;为空时退化为内置五种规则 */
+    public ShiDataPermissionHandler(List<DataScopeProvider> providers) {
+        this(() -> providers == null ? List.of() : providers);
+    }
+
+    public ShiDataPermissionHandler(java.util.function.Supplier<List<DataScopeProvider>> providers) {
+        this.providers = providers == null ? List::of : providers;
+    }
 
     @Override
     public Expression getSqlSegment(Table table, Expression where, String mappedStatementId) {
@@ -39,7 +57,8 @@ public class ShiDataPermissionHandler implements MultiDataPermissionHandler {
             return null;
         }
         ShiPrincipal principal = CurrentUser.principal().orElse(null);
-        String sql = principal == null ? "1 = 0" : condition(principal, scope, alias(table));
+        String builtIn = principal == null ? "1 = 0" : condition(principal, scope, alias(table));
+        String sql = withProviders(builtIn, principal, scope, table, mappedStatementId);
         if (sql == null) {
             return null;
         }
@@ -50,6 +69,34 @@ public class ShiDataPermissionHandler implements MultiDataPermissionHandler {
             log.error("数据权限条件解析失败,按无权限处理: {}", sql, e);
             throw new IllegalStateException("数据权限条件生成失败", e);
         }
+    }
+
+    /**
+     * 把扩展点给出的条件与内置条件用 OR 合并。语义是"扩大可见范围":
+     * 内置规则算出的 {@code 1 = 0}(无任何授权)可以被扩展点救回,反过来不会把已授权的数据再收窄——
+     * 收窄属于业务查询的职责,混在这里会让越权问题更难发现。
+     */
+    private String withProviders(String builtIn, ShiPrincipal principal, DataScope scope,
+                                 net.sf.jsqlparser.schema.Table table, String mappedStatementId) {
+        if (principal == null || builtIn == null) {
+            // builtIn == null 表示"全部数据",无需再扩大
+            return builtIn;
+        }
+        List<DataScopeProvider> active = providers.get();
+        if (active.isEmpty()) {
+            return builtIn;
+        }
+        DataScopeRequest request = new DataScopeRequest(principal.tenantId(), principal.userId(),
+                principal.deptId(), principal.dataScope(), scope.table(), alias(table), mappedStatementId);
+        List<String> parts = new ArrayList<>();
+        parts.add(builtIn);
+        for (DataScopeProvider provider : active) {
+            String extra = provider.additionalCondition(request);
+            if (extra != null && !extra.isBlank()) {
+                parts.add("(" + extra.trim() + ")");
+            }
+        }
+        return parts.size() == 1 ? builtIn : "(" + String.join(" OR ", parts) + ")";
     }
 
     /** 返回 null 表示不需要附加条件(全部数据)。 */

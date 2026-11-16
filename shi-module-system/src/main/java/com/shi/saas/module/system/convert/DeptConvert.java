@@ -2,9 +2,9 @@ package com.shi.saas.module.system.convert;
 
 import com.shi.saas.framework.mapstruct.IgnoreTenantBaseFields;
 import com.shi.saas.framework.mapstruct.ShiMapperConfig;
-import com.shi.saas.module.system.dto.DeptCreateReq;
-import com.shi.saas.module.system.dto.DeptResp;
-import com.shi.saas.module.system.dto.DeptUpdateReq;
+import com.shi.saas.module.system.dto.dept.DeptCreateReq;
+import com.shi.saas.module.system.dto.dept.DeptResp;
+import com.shi.saas.module.system.dto.dept.DeptUpdateReq;
 import com.shi.saas.module.system.entity.SysDept;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;

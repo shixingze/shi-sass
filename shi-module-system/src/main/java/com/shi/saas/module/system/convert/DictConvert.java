@@ -1,9 +1,9 @@
 package com.shi.saas.module.system.convert;
 
 import com.shi.saas.framework.mapstruct.ShiMapperConfig;
-import com.shi.saas.module.system.dto.DictDataResp;
-import com.shi.saas.module.system.dto.DictOptionResp;
-import com.shi.saas.module.system.dto.DictTypeResp;
+import com.shi.saas.module.system.dto.dict.DictDataResp;
+import com.shi.saas.module.system.dto.dict.DictOptionResp;
+import com.shi.saas.module.system.dto.dict.DictTypeResp;
 import com.shi.saas.module.system.entity.SysDictData;
 import com.shi.saas.module.system.entity.SysDictType;
 import org.mapstruct.Mapper;

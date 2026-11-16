@@ -18,6 +18,8 @@ dist/
 .tools/
 .env
 .env.*
+# 例外:部署用的模板必须入库
+!deploy/.env.example
 *.local
 application-local.yml
 application-local.yaml
@@ -27,3 +29,6 @@ application-local.properties
 logs/
 *.log
 *.log.gz
+
+# 本地上传的文件(默认 shi.storage.local.root)
+data/
