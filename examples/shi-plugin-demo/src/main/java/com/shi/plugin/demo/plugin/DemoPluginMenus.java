@@ -12,7 +12,7 @@ import java.util.List;
  * <p>这是插件"能出现在界面上"的唯一途径:声明成数据,由核心在启动时幂等落库并授予平台套餐与平台管理员角色。
  * 插件不写 {@code sys_} 表(扩展迁移里写核心表会被 {@code ExtMigrationLinter} 拒绝)。
  *
- * <p>id 段约定见 {@code docs/16-plugin-development.md}:示例插件占 9100-9199。
+ * <p>id 段约定见 {@code docs/06-插件开发与投放.md}:示例插件占 9100-9199。
  */
 @Component
 public class DemoPluginMenus implements PluginMenuContributor {

@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
  *
  * <p>规则:
  * <ul>
- *   <li>{@code id} 由插件从自己的 id 段里分配(约定见 {@code docs/16-plugin-development.md}),必须稳定:
+ *   <li>{@code id} 由插件从自己的 id 段里分配(约定见 {@code docs/06-插件开发与投放.md}),必须稳定:
  *       核心按 id 做幂等 upsert,同一个 id 重复注册只会更新定义,不会产生重复菜单;</li>
  *   <li>{@code type=MENU} 必须同时给 {@code permission}、{@code path}、{@code component},
  *       其中 {@code path} 以 {@code /} 开头,{@code component} 是前端 {@code src/views/} 下的相对路径;</li>

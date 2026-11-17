@@ -7,7 +7,7 @@ interface ImportMetaEnv {
    * `VITE_API_BASE=https://api.example.com` 或 `VITE_API_BASE=/gateway/shi`。
    *
    * 注意:后端会话 Cookie 是 SameSite=Lax 且未开 CORS,跨源时浏览器不会带 Cookie,
-   * 所以跨源部署必须同时改后端配置;默认推荐同源反代(见 docs/14-deployment-ops.md)。
+   * 所以跨源部署必须同时改后端配置;默认推荐同源反代(见 docs/04-部署与运维.md)。
    */
   readonly VITE_API_BASE?: string
 }

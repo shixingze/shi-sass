@@ -177,7 +177,7 @@
         <!--
           发布用:mvn -P release deploy
           - javadoc 包:制品仓库要求,也让使用者能在 IDE 里看文档
-          - GPG 签名:中央仓库强制,私服可去掉(见 docs/14-deployment-ops.md)
+          - GPG 签名:中央仓库强制,私服可去掉(见 docs/04-部署与运维.md)
         -->
         <profile>
             <id>release</id>

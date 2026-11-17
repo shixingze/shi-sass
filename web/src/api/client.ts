@@ -165,7 +165,7 @@ function readCookie(name: string, cookies: string): string | undefined {
 
 export function createApiClient(options: ApiClientOptions = {}) {
   // 同源反代时 VITE_API_BASE 留空,请求就是 /api/v1/...;
-  // 需要换源或挂子路径时在构建前设置,见 src/env.d.ts 与 docs/14-deployment-ops.md。
+  // 需要换源或挂子路径时在构建前设置,见 src/env.d.ts 与 docs/04-部署与运维.md。
   const configured = import.meta.env?.VITE_API_BASE?.trim()
   const baseUrl = options.baseUrl ?? (configured ? configured.replace(/\/+$/, '') : '')
   const doFetch = options.fetchImpl ?? ((...args: Parameters<typeof fetch>) => fetch(...args))

@@ -16,32 +16,26 @@
 | `shi-server-1.0.0.jar` | 仅 API(端口 18099),自带 Flyway 迁移与初始管理员 |
 | `web/dist` | 静态站点,由 Nginx 托管,`/api` 同源反代到后端 |
 
-必须同源部署:会话 Cookie 是 `SameSite=Lax`,后端没有开 CORS。容器编排见 [deploy/](deploy),
-运维细节见 [14 号文档](docs/14-deployment-ops.md)。
+必须同源部署:会话 Cookie 是 `SameSite=Lax`,后端没有开 CORS。仓库暂未提供编排件
+(只有 `web/Dockerfile` 与 `web/nginx.conf`),手工部署步骤见 [04 部署与运维](docs/04-部署与运维.md)。
 
 ## 文档
 
-1. [架构设计](docs/01-architecture.md)
-2. [数据库与 Flyway 迭代方案](docs/02-database-flyway.md)
-3. [M0 落地报告](docs/03-m0-report.md)(骨架与关键设计验证)
-4. [M1 落地报告](docs/04-m1-report.md)(认证、会话、权限;**如何运行与验证见其中第 2、3 节**)
-5. [系统管理报告](docs/05-m1-system-admin-report.md)(用户/角色/参数/字典、权限即时生效)
-6. [审计与字段级历史](docs/06-audit-report.md)(操作日志、登录日志、变更历史)
-7. [数据分级](docs/07-data-classification-report.md)(响应默认脱敏、AES-256-GCM 加密、覆盖率测试)
-8. [安全体检](docs/08-security-check-report.md)(14 项检查、`SecurityCheckContributor` 扩展点)
-9. [租户、套餐、菜单](docs/09-tenant-package-menu-report.md)(平台管理、授权即时生效)
-10. [本地化文件存储](docs/10-file-storage-report.md)(`FileStorage` SPI、魔数校验、SHA-256)
-11. [通知设计](docs/11-notification-design.md)(1.3 的设计稿,代码未落地)
-12. [1.0.0 发布就绪审计](docs/12-1.0.0-readiness-audit.md)
-13. [1.0.0 封装检查](docs/13-1.0.0-packaging-gap.md)(缺什么、怎么补的,**修复记录见第 10 节**)
-14. [部署与运维](docs/14-deployment-ops.md)(环境变量、升级、备份、密钥轮换、故障排查)
-15. [扩展开发指南](docs/15-extension-guide.md)(扩展点、领域事件、前端扩展、升级核心)
-16. [插件开发与投放](docs/16-plugin-development.md)(业务做成插件 jar、`plugins/` 投放、菜单与迁移分段)
+当前只保留 6 篇正式文档,**只有这几篇代表现状**:
+
+1. [01 架构设计](docs/01-架构设计.md) — 仓库结构、模块边界、扩展契约;**第 0 节是「已完成 / 未完成」清单**
+2. [02 数据库与迁移](docs/02-数据库与迁移.md) — 表规范、Flyway 版本方案、18 个迁移脚本清单
+3. [03 通知设计(未实现)](docs/03-通知设计-未实现.md) — 设计稿,代码未落地
+4. [04 部署与运维](docs/04-部署与运维.md) — 环境变量、升级、备份、密钥轮换、故障排查
+5. [05 扩展开发指南](docs/05-扩展开发指南.md) — 6 个扩展点、领域事件、前端扩展、升级核心
+6. [06 插件开发与投放](docs/06-插件开发与投放.md) — 业务做成插件 jar、`plugins/` 投放、装/停用生命周期
+
+阶段性报告(审计、M0/M1 报告等)已归档到 [docs/archive/](docs/archive/),**仅作历史追溯,不代表现状**。
 
 ## 快速开始(开发)
 
 ```bash
-# 后端:需要 MySQL 与 Redis,环境变量见 14 号文档第 2 节;未设置时相关测试会被跳过
+# 后端:需要 MySQL 与 Redis,环境变量见 04 号文档第 2 节;未设置时相关测试会被跳过
 mvn clean test
 
 # 前端
@@ -57,19 +51,27 @@ cd shi-server && java -Dloader.path=plugins -jar target/shi-server-1.0.0.jar
 ```
 
 重启后侧栏出现「示例插件 › 示例业务」;删掉那个 jar 再重启,功能随之下线,主包不用重打。
-约定与排障见 [16 号文档](docs/16-plugin-development.md)。
+约定与排障见 [06 号文档](docs/06-插件开发与投放.md)。
 
 ## 生产部署
 
+仓库目前**没有随附 compose/Helm/后端 Dockerfile**(已列在 01 号文档第 0 节的未完成项)。手工四件套:
+
 ```bash
-cd deploy
-cp .env.example .env      # 改掉所有 change-me
-docker compose up -d --build
+# 1) 准备 MySQL 8.4 + Redis 7,建库 shi_saas,配好迁移账号(DDL)与运行账号(仅 DML)
+# 2) 后端(要装插件时加 -Dloader.path=plugins)
+java -jar shi-server/target/shi-server-1.0.0.jar
+# 3) 前端
+cd web && npm ci && npm run build        # 产物 dist/ 交给 Nginx
+# 4) Nginx:/ 指向 dist,/api 同源反代到 18099
 ```
 
-打开 `http://<host>:8080`,用 `.env` 里的初始管理员登录(首次登录强制改密)。
+用 `SHI_INIT_ADMIN_USERNAME` / `SHI_INIT_ADMIN_PASSWORD` 指定初始管理员,首次登录强制改密。
+完整变量与排障见 [04 部署与运维](docs/04-部署与运维.md)。
 
-## 状态(1.0.0)
+## 状态
+
+完整清单(含未完成项与计划版本)见 [01 架构设计第 0 节](docs/01-架构设计.md)。
 
 | 能力 | 状态 |
 |---|---|
@@ -78,18 +80,20 @@ docker compose up -d --build
 | 审计与字段级历史、数据分级与脱敏加密 | 完成 |
 | 安全体检、定时任务、文件存储 | 完成 |
 | `shi-spring-boot-starter`、`shi-test`、扩展迁移 | 完成 |
-| 6 个扩展点(`api`/`spi` 契约) | 完成 |
-| 领域事件(租户创建、用户创建) | 完成 |
+| 6 个扩展点(`api` / `spi` / `framework.plugin` 契约) | 完成 |
+| 领域事件(租户创建等) | 完成 |
 | 幂等键 `Idempotency-Key` | 完成(后端;前端按需接入) |
-| 前后端分离部署件(Dockerfile / Nginx / compose) | 完成 |
+| 插件体系(投放 / 菜单归属 / 模块已关闭 / 配置级停用) | 完成 |
 | 架构门禁(模块边界、写接口必带审计) | 完成 |
-| 通知、导入导出、变更流水线 | 1.2 / 1.3 |
-| 密码策略与历史、TOTP、会话管理、权限诊断 | 1.1 |
+| 通知、导入导出、API Key、Webhook、租户配额 | 未开始(通知有设计稿) |
+| 变更流水线(策略/审批/预演/撤销) | 未开始 |
+| 密码策略与历史、TOTP、会话管理、权限诊断 | 未开始 |
+| 部署编排件(Dockerfile / compose / Helm)、CI 配置入库、E2E | 未完成(仅有 `web/Dockerfile` 与 `web/nginx.conf`) |
 
 ## 契约与兼容
 
-只有 `module-system` 的 `api`、`spi` 包和 `framework` 里标注为扩展点的接口属于稳定契约,
-其余内部实现随时可变(ArchUnit 会拦住跨模块依赖内部包)。
+只有三类包属于稳定契约:`module-system` 的 `api`、`spi`,以及 `framework` 的 `plugin`(插件接入),
+其余内部实现随时可变(ArchUnit 会拦住跨模块依赖内部包,japicmp 检查这三类包的二进制兼容)。
 
 ```bash
 # 二进制兼容检查(与上一个发布版本比)
@@ -113,7 +117,7 @@ spring:
 
 ## 环境变量
 
-完整清单与说明见 [14 号文档](docs/14-deployment-ops.md)第 2 节;最常改的几个:
+完整清单与说明见 [04 号文档](docs/04-部署与运维.md)第 2 节;最常改的几个:
 
 | 变量 | 用途 | 必填 |
 |---|---|---|

@@ -34,7 +34,7 @@ spring:
       max-request-size: ${SHI_UPLOAD_MAX_REQUEST_SIZE:30MB}
 
 shi:
-  # 文件存储(文档 10)。默认本地磁盘;接入对象存储时实现 FileStorage 并改 type。
+  # 文件存储(归档文档 10)。默认本地磁盘;接入对象存储时实现 FileStorage 并改 type。
   storage:
     type: ${SHI_STORAGE_TYPE:local}
     max-file-size: ${SHI_STORAGE_MAX_FILE_SIZE:20MB}
@@ -104,7 +104,7 @@ management:
       exposure:
         # metrics 用于排障(线程、连接池、HTTP);/actuator/** 在非开发环境被安全链整体拒绝,
         # 只有 /actuator/health 放行给探针。需要 Prometheus 抓取时自行引入
-        # micrometer-registry-prometheus,见 docs/14-deployment-ops.md。
+        # micrometer-registry-prometheus,见 docs/04-部署与运维.md。
         include: health,info,metrics
   endpoint:
     health:
