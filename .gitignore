@@ -35,3 +35,5 @@ data/
 
 # 插件交付物:jar 由构建产生,仓库里只保留目录与说明
 shi-server/plugins/*.jar
+# Loomy 对话附件(临时文件,不入库)
+.loomy-attachments/
