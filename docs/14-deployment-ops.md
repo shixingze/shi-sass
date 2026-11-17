@@ -102,7 +102,8 @@ Redis **不用备份**:里面是会话、权限版本号、限流计数、幂等
 | 刷新子路由 404 | Nginx 缺 SPA 回退 | `try_files $uri $uri/ /index.html` |
 | 上传大文件 413 | Nginx `client_max_body_size` 太小 | 调到大于业务上限,业务上限由 `SHI_STORAGE_MAX_FILE_SIZE` 控制并返回统一错误码 |
 | 启动失败,日志里有 `Access denied` + `ALTER TABLE` | 运行时账号被拿去跑迁移 | 配 `SHI_FLYWAY_USER` / `SHI_FLYWAY_PASSWORD` |
-| 启动失败 `扩展迁移违反规则` | 扩展脚本动了 `sys_` 表 | 扩展迁移只能建/改自己的表,见 15 号文档第 8 节 |
+| 启动失败 `扩展迁移违反规则` | 扩展脚本动了 `sys_` 表 | 扩展迁移只能建/改自己的表,见 15 号文档第 8 节、16 号文档第 5 节 |
+| 装插件后接口 404 | 启动命令漏了 `-Dloader.path=plugins`,或 jar 不在该目录 | 见第 10 节 |
 | 多节点时 A 上传的文件 B 下载 404 | 文件目录不是共享卷 | `SHI_STORAGE_ROOT` 指向共享存储 |
 | 定时任务重复执行 | Redis 不可用导致分布式锁失效 | 先修 Redis;任务本身仍应尽量幂等 |
 | `409 重复提交:同一个幂等键...` | 客户端复用了同一个 `Idempotency-Key` | 成功后换新键;确实要重试同一个业务动作时换键 |
@@ -137,3 +138,24 @@ Idempotency-Key: 8f1c2f1e-...     # 进入表单时生成一次,成功后换新�
 - [ ] `/actuator/**` 与 OpenAPI 文档不对外
 - [ ] 用初始管理员登录后改过密码,并把 `SHI_INIT_ADMIN_PASSWORD` 从 `.env` 里删掉
 - [ ] 时间统一 UTC(容器 `TZ=UTC`,JDBC 串带 `connectionTimeZone=UTC`)
+
+## 10. 业务插件目录
+
+后端以插件形式承载业务功能:插件是独立构建的普通 jar,放在运行目录的 `plugins/` 下,启动时通过
+`-Dloader.path` 追加进 classpath。
+
+```bash
+java -Dloader.path=plugins -jar shi-server-1.0.0.jar
+```
+
+- **装/卸**:拷入或删除 jar 后重启生效;不需要重打主包,也不需要改任何配置;
+- **版本升级**:先停应用,删旧 jar、放新 jar,再启动(同名 jar 共存会有一份被忽略,现象是"改了没生效");
+- **容器部署**:`plugins/` 要挂成卷或打进镜像,`-Dloader.path` 建议写成 `JAVA_TOOL_OPTIONS=-Dloader.path=/app/plugins`;
+- **多节点**:每个节点都必须有同一套插件 jar,否则负载均衡打到没有该插件的节点上会 404;
+- **下线清理**:插件写的菜单与业务数据不会自动删除。菜单在「菜单管理」里停用/删除,
+  业务表按保留策略自行处理(插件不持有删除自己数据的权限)。
+- **临时关闭某条业务线**:不用删 jar,配 `SHI_PLUGIN_DISABLED=demo,crm`(逗号分隔)重启即可
+  ——菜单隐藏、权限不计入、接口 404;数据与授权原样保留,取消配置就恢复。详见 16 号文档 6.3。
+
+插件自己的表迁移由扩展 Flyway 执行,历史表是 `flyway_schema_history_ext`;插件脚本不得触碰 `sys_` 表,
+启动时会被 `ExtMigrationLinter` 拒绝。约定详见 16 号文档。

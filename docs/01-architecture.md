@@ -121,6 +121,7 @@ shi-saas/
 │       ├─ mybatis/              # MyBatis-Plus 配置、BaseEntity、ID 生成、逻辑删除
 │       ├─ storage/              # 文件存储 SPI、本地实现(原子写、魔数校验、SHA-256)
 │       ├─ flyway/               # 核心 + 扩展两套迁移的装配
+│       ├─ plugin/               # 插件接入:PluginMenuContributor + 菜单幂等落库(第 16 号文档)
 │       └─ redis/                # 缓存键规范、分布式锁
 ├─ shi-module-system/            # 系统模块:租户、用户、角色、部门、菜单、字典、参数、日志、安全体检
 │                                #   核心 Flyway 迁移(db/migration)随本模块发布——M0 修正:
@@ -129,7 +130,7 @@ shi-saas/
 ├─ shi-test/                     # 测试套件:租户隔离、授权矩阵、迁移、分级覆盖率(随版本发布)
 ├─ shi-server/                   # 官方发行版:main、application.yml,仅 API(不含前端,无迁移脚本)
 ├─ examples/
-│   └─ shi-demo-ext/             # 示例扩展项目:依赖 starter、含扩展迁移与前端扩展,CI 中持续构建
+│   └─ shi-plugin-demo/          # 示例业务插件:普通 jar,放进 plugins/ 即生效(单进程、单启动类),CI 中持续构建
 ├─ web/                          # 前端 Vue 项目(见第 15 节)
 ├─ docs/
 └─ deploy/                       # Dockerfile、docker-compose、示例 Helm
@@ -165,7 +166,7 @@ com.shi.saas.module.system
 分层不变,按业务域分子包只做到 `dto` 这一层:它是唯一数量会随功能线性膨胀的包;其余各层每个域一两个类,平铺更好找。
 前端 `web/src/api/types/` 按同样的域拆文件,`types/index.ts` 统一导出,页面仍从 `@/api` 导入。
 
-演示性质的代码(如 `demo.hello` 任务)不进核心,放在 `examples/shi-demo-ext`。
+演示性质的代码(如示例任务、示例业务)不进核心,做成插件放在 `examples/shi-plugin-demo`(见 16 号文档)。
 
 ### 4.3 可升级的二次开发模型
 
@@ -177,7 +178,7 @@ com.shi.saas.module.system
 | 后端扩展 | 实现 `spi` 中的扩展点(见下表)、监听领域事件、用 `@Bean` 覆盖带 `@ConditionalOnMissingBean` 的默认实现 |
 | 数据库扩展 | 独立的扩展迁移:`db/migration-ext` + `flyway_schema_history_ext`(第 4.4 节) |
 | 前端扩展 | 前端是一个标准 Vue 项目,使用者直接在自己的项目里加页面(见第 15 节说明) |
-| 兼容保障 | `api`/`spi` 受 japicmp 检查;`examples/shi-demo-ext` 在 CI 中随核心一起构建与运行测试;破坏性变更只能在主版本 |
+| 兼容保障 | `api`/`spi`/`framework.plugin` 受 japicmp 检查;`examples/shi-plugin-demo` 在 CI 中随核心一起构建与运行测试;破坏性变更只能在主版本 |
 
 **1.0 提供的扩展点(SPI)**
 
@@ -189,6 +190,7 @@ com.shi.saas.module.system
 | `AuditEnricher` | 给审计日志补充业务上下文 |
 | `PermissionContributor` | 在运行时补充权限点集合 |
 | `SecurityCheckContributor` | 向「安全体检」增加检查项 |
+| `PluginMenuContributor` | 插件声明自己的菜单与权限点,由核心幂等落库(见 16 号文档) |
 
 ### 4.4 核心迁移与扩展迁移
 
@@ -650,7 +652,7 @@ web/                              # 一个标准的 Vue 项目(npm),不分 works
 | 授权矩阵 | `shi-test` + MockMvc 参数化 | 每个接口 401/403/跨租户 |
 | 数据分级 | `shi-test`:ArchUnit 规则 | 敏感字段必须声明分级;RESTRICTED 不进日志/审计原值 |
 | 迁移测试 | Testcontainers | 空库迁移到最新;上一正式版本升级到最新(含数据);扩展迁移不触碰 `sys_` 表 |
-| 兼容性测试 | japicmp + `examples/shi-demo-ext` | `api`/`spi` 二进制兼容;示例扩展项目随核心构建通过 |
+| 兼容性测试 | japicmp + `examples/shi-plugin-demo` | `api`/`spi` 二进制兼容;示例插件随核心构建通过 |
 | 架构测试 | ArchUnit | 模块依赖方向、`${}` 使用、Controller 不直连 Mapper、Controller 签名不含 Entity、禁用 `BeanUtils.copyProperties` |
 | 前端 | Vitest、Playwright | 组件、关键流程冒烟 |
 | 安全扫描 | CodeQL/Semgrep、依赖扫描 | 每次 PR |
@@ -661,7 +663,7 @@ web/                              # 一个标准的 Vue 项目(npm),不分 works
 
 | 版本 | 阶段 | 内容 |
 |---|---|---|
-| — | **M0 骨架** | Maven 多模块、pnpm 工作区、CI、Docker Compose、Flyway 空迁移、`shi-demo-ext` 空示例 |
+| — | **M0 骨架** | Maven 多模块、pnpm 工作区、CI、Docker Compose、Flyway 空迁移、`shi-plugin-demo` 空示例 |
 | **1.0.0** | **M1 基础底座** | 租户与套餐、登录与会话、用户/角色/部门/菜单/字典/参数、数据权限、审计与字段级历史、数据分级、安全体检、`shi-spring-boot-starter`、`shi-test`、扩展迁移、官方前端 |
 | **1.1.0** | M2 账号安全与权限透明 | 密码策略与历史、TOTP、会话管理、敏感操作二次验证、权限诊断、只读视角预览 |
 | **1.2.0** | M3 可信变更 | 变更策略、变更请求、审批箱、预演、撤销 |

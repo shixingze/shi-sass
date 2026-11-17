@@ -193,7 +193,7 @@ shi:
 4. 核心 `flyway_schema_history` 与扩展历史表都不在业务租户拦截范围内,加入 `ignoreTable`。
 5. **装配方式(M0 已验证)**:`ShiFlywayAutoConfiguration` 创建 `shiCoreFlyway` 与 `shiExtFlyway` 两个 Bean,由 `ShiFlywayMigrator` 先后执行;Spring Boot 默认的单实例 Flyway 自动配置因已存在 `Flyway` Bean 而整体退让。配置前缀为 `shi.flyway.*`,应用的 `spring.flyway.enabled` 设为 `false`。
 6. **扩展实例的基线(M0 发现)**:核心迁移先建好 schema,此时扩展自己的历史表还不存在,Flyway 会报"非空 schema 但没有历史表"。扩展实例因此配置 `baselineOnMigrate=true`、`baselineVersion=0`,历史表里会出现一行版本 `0` 的 `BASELINE` 记录。**扩展脚本版本必须大于 0**。
-7. 扩展脚本中的违规(操作 `sys_` 表)会在启动时被 `ExtMigrationLinter` 拒绝,应用无法启动;由 `DemoExtDbTest` 覆盖。
+7. 扩展脚本中的违规(操作 `sys_` 表)会在启动时被 `ExtMigrationLinter` 拒绝,应用无法启动;由 `DemoPluginDbTest` 覆盖。
 
 ## 4. 发布流程与 CI
 

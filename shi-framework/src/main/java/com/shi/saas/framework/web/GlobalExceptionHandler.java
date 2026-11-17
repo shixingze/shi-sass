@@ -4,9 +4,11 @@ import com.shi.saas.common.api.CommonErrorCode;
 import com.shi.saas.common.api.ErrorCode;
 import com.shi.saas.common.api.R;
 import com.shi.saas.common.api.ShiException;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +22,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.stream.Collectors;
 
@@ -28,10 +32,42 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    /** 需要把"无人处理的请求"翻译成人话的扩展(例如插件被卸载)。没有实现时留空即可。 */
+    private final ObjectProvider<NotFoundExplainer> notFoundExplainers;
+
+    public GlobalExceptionHandler(ObjectProvider<NotFoundExplainer> notFoundExplainers) {
+        this.notFoundExplainers = notFoundExplainers;
+    }
+
     @ExceptionHandler(ShiException.class)
     public ResponseEntity<R<Void>> handleShi(ShiException e) {
         ErrorCode code = e.getErrorCode();
         return build(statusOf(code), R.fail(code, e.getMessage()));
+    }
+
+    /**
+     * 没有任何处理器接住这个请求(路径不存在,或所属功能已被下线)。
+     *
+     * <p>三种处理:
+     * <ol>
+     *   <li>有扩展认领这条路径(典型:插件已被卸载)→ 用它给出的错误码与提示,并以 404 返回,
+     *       同时记一条 info——运维需要知道"有人还在访问已下线功能",但这不该是 ERROR;</li>
+     *   <li>其他不存在的接口 → 统一 404 + 「接口不存在」;</li>
+     *   <li>日志统一降到 debug:探测扫描与失效书签会让 404 非常频繁,刷 ERROR 与全栈会淹没有效告警。</li>
+     * </ol>
+     */
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    public ResponseEntity<R<Void>> handleNotFound(Exception e, HttpServletRequest request) {
+        String path = request.getRequestURI();
+        for (NotFoundExplainer explainer : notFoundExplainers) {
+            NotFoundExplainer.Explained explained = explainer.explain(path);
+            if (explained != null) {
+                log.info("请求被拒绝(路径无人处理):{} → {}", path, explained.message());
+                return build(HttpStatus.NOT_FOUND, R.fail(explained.code(), explained.message()));
+            }
+        }
+        log.debug("没有处理器接住的请求:{}", path);
+        return build(HttpStatus.NOT_FOUND, R.fail(CommonErrorCode.NOT_FOUND, "接口不存在"));
     }
 
     @ExceptionHandler(BindException.class)

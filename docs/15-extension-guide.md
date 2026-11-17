@@ -6,7 +6,7 @@
 
 | 你的需求 | 做法 |
 |---|---|
-| 只要一套现成的多租户底座 | 直接部署官方发行版,业务写在**自己的 Spring Boot 项目**里,依赖 `shi-spring-boot-starter` |
+| 只要一套现成的多租户底座 | 直接部署官方发行版,业务做成**插件 jar**(推荐,见 16 号文档),或写成自己的 Spring Boot 项目——两者都只依赖 `shi-spring-boot-starter` |
 | 要改核心的行为 | 用本文的扩展点(SPI)或覆盖带 `@ConditionalOnMissingBean` 的 Bean |
 | 要改核心的源码 | **不要**。那是 fork,升级就断了 |
 
@@ -34,8 +34,9 @@ public class MyApplication { }
 - 扩展迁移放 `classpath:db/migration-ext`,历史表是独立的 `flyway_schema_history_ext`,版本号自己定;
 - 业务表继承 `TenantBaseEntity`,自动获得 `tenant_id` 隔离、逻辑删除、乐观锁、审计字段。
 
-`examples/shi-demo-ext` 是一个能跑的最小示例:只依赖 starter、带扩展迁移、带一个扩展点实现和事件监听器,
-并在 CI 里随核心一起构建——它的 `DemoExtDbTest` 断言"扩展项目不写任何安全配置就有鉴权"。
+`examples/shi-plugin-demo` 是一个能跑的完整示例:普通 jar、自带自动配置与扩展迁移、带菜单声明与多个扩展点实现,
+并在 CI 里随核心一起构建——它的 `DemoPluginDbTest` 断言"宿主扫不到插件包时,插件 Bean 只靠自动配置也装配成功",
+以及"插件不写任何安全配置就有鉴权"。要做"整套业务以 jar 投放"的形态(插件),直接照 16 号文档走。
 
 ## 3. 扩展点速查
 
@@ -49,6 +50,7 @@ public class MyApplication { }
 | `DataScopeProvider` | `framework.datascope` | 每次带 `@DataScope` 的查询拼条件时 | **本次查询失败**(fail closed) |
 | `AuditEnricher` | `framework.audit` | 审计记录写入前 | 记 warn,审计照常写 |
 | `SecurityCheckContributor` | `framework.securitycheck` | 执行安全体检时 | 该项体检失败,其他照常 |
+| `PluginMenuContributor` | `framework.plugin` | 启动时(单例创建完成、迁移结束之后) | 记 warn,应用继续启动,该插件菜单不落库 |
 
 `PermissionContributor` 只接受形如 `module:resource:action` 的标识(长度与字符都受限),非法项会被忽略并记 warn。
 
@@ -190,7 +192,8 @@ public class TenantCreatedNotifier {
 
 1. **在 `web/` 里加页面**(推荐,适合自己维护一套前端):新建 `src/views/<模块>/<页面>/index.vue`,
    然后让平台管理员在「系统管理 > 菜单」里新增菜单,`component` 填 `模块/页面`(不带 `.vue`),
-   路由由菜单动态生成,不需要改路由表;
+   路由由菜单动态生成,不需要改路由表。页面属于某个插件时,菜单也不用手工建:插件用
+   `PluginMenuContributor` 声明即可(见 16 号文档),示例见 `web/src/views/plugin-demo/gadget/index.vue`;
 2. **以 `web/` 为模板另起一个前端**:保留登录、布局、权限指令、`src/api/client.ts`,删掉不需要的页面。
    这种方式下升级要手工比对,属于已知代价。
 

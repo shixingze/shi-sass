@@ -17,6 +17,8 @@ export interface MenuResp {
   permission: string | null
   path: string | null
   component: string | null
+  /** 贡献该菜单的插件标识;核心内置菜单为 null */
+  pluginId: string | null
   icon: string | null
   sort: number
   visible: number

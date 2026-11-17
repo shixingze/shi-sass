@@ -137,7 +137,8 @@ describe('tenant list', () => {
 
 describe('menu management', () => {
   const menu = (id: string, parentId: string, name: string, type: number, overrides: Partial<MenuResp> = {}): MenuResp => ({
-    id, parentId, name, type, permission: type === 1 ? null : `perm:${id}`, path: type === 3 ? null : `/p${id}`, component: null, icon: null,
+    id, parentId, name, type, permission: type === 1 ? null : `perm:${id}`, path: type === 3 ? null : `/p${id}`, component: null,
+    pluginId: null, icon: null,
     sort: 1, visible: 1, keepAlive: 1, status: 0, seed: true, createdAt: '2026-10-19T00:00:00', ...overrides,
   })
   const MENUS = [
@@ -163,6 +164,28 @@ describe('menu management', () => {
     expect(host.textContent).toContain('自定义按钮')
     expect(visibleLinks(host, '删除')).toHaveLength(1)
     expect(visibleLinks(host, '新增子级')).toHaveLength(2) // 目录和菜单;按钮下不能再有子级
+  })
+
+  it('marks plugin-provided menus and warns that the definition is rebuilt from the plugin', async () => {
+    fakeBackend({
+      'GET /api/v1/auth/me': () => me(['system:menu:list', 'system:menu:update']),
+      'GET /api/v1/system/menus': () => [
+        menu('9100', '0', '示例插件', 1, { pluginId: 'demo' }),
+        menu('9101', '9100', '示例业务', 2, { pluginId: 'demo' }),
+      ],
+    })
+    const { router, host } = mountApp('/system/menus')
+    await settle(router)
+
+    // 归属一眼可见,不用去翻代码猜这条菜单哪来的
+    expect(host.textContent).toContain('插件 demo')
+
+    // 编辑仍然开放(停用/显隐是管理员的决定),但会明确告知"定义会被插件重建"
+    host.querySelectorAll<HTMLElement>('[data-testid="menu-edit"]')[1]!.click()
+    await settle(router)
+    const modal = document.body.querySelector('.ant-modal')!
+    expect(modal.textContent).toContain('该菜单由插件声明')
+    expect(modal.textContent).toContain('重启时按插件')
   })
 
   it('creates a button under a menu with the parent id and a trimmed permission', async () => {

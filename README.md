@@ -4,7 +4,7 @@
 
 - 后端:Spring Boot 3 + Spring Security + MyBatis-Plus + Flyway + MySQL + Redis
 - 前端:Vue 3 + TypeScript + Ant Design Vue(标准 Vue 项目,npm)
-- 核心作为依赖发布,扩展项目不 fork:见 [examples/shi-demo-ext](examples/shi-demo-ext)
+- 核心作为依赖发布,业务以**插件 jar** 交付:见 [examples/shi-plugin-demo](examples/shi-plugin-demo)
 - 许可证:[MIT](LICENSE)
 
 ## 交付形态
@@ -35,7 +35,8 @@
 12. [1.0.0 发布就绪审计](docs/12-1.0.0-readiness-audit.md)
 13. [1.0.0 封装检查](docs/13-1.0.0-packaging-gap.md)(缺什么、怎么补的,**修复记录见第 10 节**)
 14. [部署与运维](docs/14-deployment-ops.md)(环境变量、升级、备份、密钥轮换、故障排查)
-15. [扩展开发指南](docs/15-extension-guide.md)(6 个扩展点、领域事件、前端扩展、升级核心)
+15. [扩展开发指南](docs/15-extension-guide.md)(扩展点、领域事件、前端扩展、升级核心)
+16. [插件开发与投放](docs/16-plugin-development.md)(业务做成插件 jar、`plugins/` 投放、菜单与迁移分段)
 
 ## 快速开始(开发)
 
@@ -46,6 +47,17 @@ mvn clean test
 # 前端
 cd web && npm install && npm run typecheck && npm test && npm run build
 ```
+
+## 装一个业务插件
+
+```bash
+mvn -pl examples/shi-plugin-demo -am package
+cp examples/shi-plugin-demo/target/shi-plugin-demo-1.0.0.jar shi-server/plugins/
+cd shi-server && java -Dloader.path=plugins -jar target/shi-server-1.0.0.jar
+```
+
+重启后侧栏出现「示例插件 › 示例业务」;删掉那个 jar 再重启,功能随之下线,主包不用重打。
+约定与排障见 [16 号文档](docs/16-plugin-development.md)。
 
 ## 生产部署
 

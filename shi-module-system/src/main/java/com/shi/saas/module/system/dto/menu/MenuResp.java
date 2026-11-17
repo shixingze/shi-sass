@@ -11,6 +11,8 @@ public record MenuResp(
         String permission,
         String path,
         String component,
+        /** 贡献该菜单的插件标识;核心内置菜单为 null。前端据此显示「插件」标签并把定义视为只读。 */
+        String pluginId,
         String icon,
         Integer sort,
         Integer visible,

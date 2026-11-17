@@ -239,7 +239,19 @@ onMounted(load)
       v-model:expanded-row-keys="expanded"
     >
       <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'type'">
+        <template v-if="column.key === 'name'">
+          {{ record.name }}
+          <!-- 归属插件:定义由插件负责,重启时会按插件声明重建,所以这里的编辑是只读的 -->
+          <Tag
+            v-if="record.pluginId"
+            color="purple"
+            class="shi-plugin-tag"
+            :title="`由插件「${record.pluginId}」声明;名称/路径/权限等定义来自插件,重启时会按插件声明重建`"
+          >
+            插件 {{ record.pluginId }}
+          </Tag>
+        </template>
+        <template v-else-if="column.key === 'type'">
           <Tag :color="record.type === 1 ? 'blue' : record.type === 2 ? 'green' : 'default'">{{ MENU_TYPE_LABELS[record.type] }}</Tag>
         </template>
         <template v-else-if="column.key === 'status'">
@@ -266,6 +278,15 @@ onMounted(load)
     :confirm-loading="saving"
     @ok="save"
   >
+    <!-- 插件菜单:定义在插件里,重启时会被重建;但"开不开/显不显示"是管理员的地盘,不会被覆盖 -->
+    <Alert
+      v-if="editing?.pluginId"
+      type="warning"
+      show-icon
+      message="该菜单由插件声明"
+      :description="`名称、路由、组件、图标、排序会在重启时按插件「${editing.pluginId}」的声明重建;停用、显隐、缓存开关由你决定,不会丢。`"
+      style="margin-bottom: 16px"
+    />
     <Alert
       v-if="editing"
       type="info"
@@ -372,6 +393,11 @@ onMounted(load)
 <style scoped>
 .shi-danger {
   color: #ff4d4f;
+}
+
+/* 插件菜单:定义在插件里,这里只提示归属 */
+.shi-plugin-tag {
+  margin-left: 6px;
 }
 
 /* 类型按钮组撑满半列,三段等分;高度与 Select / Input 对齐 */

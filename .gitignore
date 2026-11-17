@@ -32,3 +32,6 @@ logs/
 
 # 本地上传的文件(默认 shi.storage.local.root)
 data/
+
+# 插件交付物:jar 由构建产生,仓库里只保留目录与说明
+shi-server/plugins/*.jar

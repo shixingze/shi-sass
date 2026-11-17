@@ -34,7 +34,7 @@
         <module>shi-spring-boot-starter</module>
         <module>shi-test</module>
         <module>shi-server</module>
-        <module>examples/shi-demo-ext</module>
+        <module>examples/shi-plugin-demo</module>
     </modules>
 
     <properties>
@@ -251,6 +251,8 @@
                                 <includes>
                                     <include>com.shi.saas.*.spi.*</include>
                                     <include>com.shi.saas.*.api.*</include>
+                                    <!-- 插件接入契约:插件只在编译期依赖它,签名变了必须让 japicmp 报出来 -->
+                                    <include>com.shi.saas.framework.plugin.*</include>
                                 </includes>
                             </parameter>
                             <skip>false</skip>

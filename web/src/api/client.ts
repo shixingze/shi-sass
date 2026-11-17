@@ -68,6 +68,10 @@ import type {
   FileUpdateReq,
   ProfileResp,
   ProfileUpdateReq,
+  GadgetResp,
+  GadgetQuery,
+  GadgetCreateReq,
+  GadgetUpdateReq,
 } from './types'
 
 export interface ApiResult<T> {
@@ -91,6 +95,8 @@ export const ErrorCodes = {
   PASSWORD_CHANGE_REQUIRED: 2005,
   CSRF_INVALID: 2006,
   WEAK_PASSWORD: 2007,
+  /** 请求打到已被卸载的插件(HTTP 404)。页面应展示"模块已关闭",而不是普通报错。 */
+  MODULE_CLOSED: 4404,
 } as const
 
 export class ApiError extends Error {
@@ -131,6 +137,13 @@ const MENUS = `${SYSTEM}/menus`
 const JOBS = `${SYSTEM}/jobs`
 const FILES = `${SYSTEM}/files`
 const AUDIT = '/api/v1/audit'
+/**
+ * 业务插件的接口前缀:约定为 /api/v1/plugin/{pluginId}/**。
+ * 这个约定有实际用途——插件被卸载后,后端能凭它认出"这条请求属于某个已关掉的模块",
+ * 返回「请求的模块已关闭」而不是一句通用的 404(见 PluginNotFoundExplainer)。
+ */
+const PLUGIN = '/api/v1/plugin/demo'
+const GADGETS = `${PLUGIN}/gadgets`
 
 /** 查询串:忽略 undefined / null / 空字符串。 */
 export function toQuery(params: object): string {
@@ -373,6 +386,14 @@ export function createApiClient(options: ApiClientOptions = {}) {
       updateData: (id: string, req: { label?: string; sort?: number; color?: string; status?: number; remark?: string }) =>
         request<DictDataResp>('PUT', `${SYSTEM}/dict-data/${id}`, req),
       removeData: (id: string) => request<null>('DELETE', `${SYSTEM}/dict-data/${id}`),
+    },
+    /** 示例插件(shi-plugin-demo)。接口由插件 jar 提供,核心前端只是借住一个页面。 */
+    gadgets: {
+      page: (query: GadgetQuery = {}) => request<PageResult<GadgetResp>>('GET', `${GADGETS}${toQuery(query)}`),
+      detail: (id: string) => request<GadgetResp>('GET', `${GADGETS}/${id}`),
+      create: (req: GadgetCreateReq) => request<GadgetResp>('POST', GADGETS, req),
+      update: (id: string, req: GadgetUpdateReq) => request<GadgetResp>('PUT', `${GADGETS}/${id}`, req),
+      remove: (id: string) => request<null>('DELETE', `${GADGETS}/${id}`),
     },
   }
 }

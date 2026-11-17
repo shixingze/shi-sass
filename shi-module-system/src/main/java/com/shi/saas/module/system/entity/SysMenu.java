@@ -17,6 +17,8 @@ public class SysMenu extends BaseEntity {
     private String permission;
     private String path;
     private String component;
+    /** 贡献该菜单的插件标识;核心菜单为 null。用于插件卸载/停用后自动隐藏其入口(见 framework.plugin.PluginRegistry)。 */
+    private String pluginId;
     private String icon;
     private Integer sort;
     private Integer visible;

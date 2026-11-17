@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.shi</groupId>
+        <artifactId>shi-saas</artifactId>
+        <version>1.0.0</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>shi-plugin-demo</artifactId>
+    <packaging>jar</packaging>
+    <name>shi-plugin-demo</name>
+    <description>
+        示例业务插件:一个可独立构建、随包投放的 jar。放进主应用的 plugins/ 目录即生效——
+        自带自动配置(Controller/Service/Mapper)、扩展迁移、菜单权限、租户初始化、审计补充与定时任务,
+        全程不改核心一行代码。它同时是"插件零配置可用"这条承诺的 CI 守门测试。
+    </description>
+
+    <properties>
+        <!-- 插件不发布到制品仓库:交付物就是这个 jar 文件本身,由部署流程拷进 plugins/ 目录 -->
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
+    <dependencies>
+        <!-- provided:核心由宿主应用提供,插件 jar 里不能再打一份,否则同一个类会被加载两次 -->
+        <dependency>
+            <groupId>com.shi</groupId>
+            <artifactId>shi-spring-boot-starter</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.shi</groupId>
+            <artifactId>shi-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

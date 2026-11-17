@@ -1,10 +1,12 @@
 package com.shi.saas.module.system.service;
 
+import com.shi.saas.framework.plugin.PluginRegistry;
 import com.shi.saas.framework.security.AuthorizationLoader;
 import com.shi.saas.framework.security.DataScopeGrant;
 import com.shi.saas.framework.tenant.TenantContext;
 import com.shi.saas.module.system.entity.SysTenant;
 import com.shi.saas.module.system.mapper.RbacMapper;
+import com.shi.saas.module.system.mapper.SysMenuMapper;
 import com.shi.saas.module.system.mapper.SysTenantMapper;
 import com.shi.saas.module.system.spi.PermissionContext;
 import com.shi.saas.module.system.spi.PermissionContributor;
@@ -36,12 +38,17 @@ public class RbacAuthorizationLoader implements AuthorizationLoader {
 
     private final SysTenantMapper tenantMapper;
     private final RbacMapper rbacMapper;
+    private final SysMenuMapper menuMapper;
+    private final PluginRegistry pluginRegistry;
     private final ObjectProvider<PermissionContributor> contributors;
 
-    public RbacAuthorizationLoader(SysTenantMapper tenantMapper, RbacMapper rbacMapper,
+    public RbacAuthorizationLoader(SysTenantMapper tenantMapper, RbacMapper rbacMapper, SysMenuMapper menuMapper,
+                                   PluginRegistry pluginRegistry,
                                    ObjectProvider<PermissionContributor> contributors) {
         this.tenantMapper = tenantMapper;
         this.rbacMapper = rbacMapper;
+        this.menuMapper = menuMapper;
+        this.pluginRegistry = pluginRegistry;
         this.contributors = contributors;
     }
 
@@ -57,6 +64,7 @@ public class RbacAuthorizationLoader implements AuthorizationLoader {
             return Snapshot.EMPTY;
         }
         Set<String> permissions = new HashSet<>(rbacMapper.selectPermissions(userId, tenant.getPackageId()));
+        removePermissionsOfClosedPlugins(permissions);
 
         List<RbacMapper.RoleScope> scopes = rbacMapper.selectRoleScopes(userId);
         Set<Integer> types = new HashSet<>();
@@ -74,6 +82,27 @@ public class RbacAuthorizationLoader implements AuthorizationLoader {
                 : new HashSet<>(rbacMapper.selectCustomDeptIds(customRoleIds));
         contributePermissions(tenantId, userId, permissions);
         return new Snapshot(permissions, new DataScopeGrant(types, customDeptIds));
+    }
+
+    /**
+     * 已卸载插件的权限点不计入快照。
+     *
+     * <p>为什么会残留:插件卸载只是删掉 jar,{@code sys_role_menu} / {@code sys_package_menu} 里的授权行还在。
+     * 不处理的话,角色授权界面、权限诊断里会一直挂着点不开的权限点,用户也会看到对应的按钮。
+     * 在读取时统一减掉,插件重装后自然恢复——不需要任何补偿 SQL。
+     */
+    private void removePermissionsOfClosedPlugins(Set<String> permissions) {
+        if (permissions.isEmpty()) {
+            return;
+        }
+        Set<String> closed = new HashSet<>(menuMapper.selectPermissionsOfClosedPlugins(pluginRegistry.enabled()));
+        if (closed.isEmpty()) {
+            return;
+        }
+        permissions.removeAll(closed);
+        if (log.isDebugEnabled()) {
+            log.debug("已下线插件的权限点被排除:{} 个", closed.size());
+        }
     }
 
     /**

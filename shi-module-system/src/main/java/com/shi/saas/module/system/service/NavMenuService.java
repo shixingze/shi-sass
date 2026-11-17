@@ -1,6 +1,7 @@
 package com.shi.saas.module.system.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.shi.saas.framework.plugin.PluginRegistry;
 import com.shi.saas.module.system.dto.auth.NavMenuResp;
 import com.shi.saas.module.system.entity.SysMenu;
 import com.shi.saas.module.system.mapper.SysMenuMapper;
@@ -22,6 +23,9 @@ import java.util.Set;
  *   <li>目录没有权限点,只在有可达后代时出现;停用的目录连同其下菜单一起从导航中隐藏(接口权限不受影响);</li>
  *   <li>按钮不进入导航树,仍然只通过 permissions 控制显隐;</li>
  *   <li>结果随用户的权限快照走:权限被重载时,前端重新拉取 /auth/me 即同时刷新导航。</li>
+ *   <li><b>已卸载或被停用插件的菜单在这里被过滤掉</b>:查库时按 {@code plugin_id} 判断归属,当前进程没装
+ *       这个插件、或它被 {@code shi.plugin.disabled-plugins} 停用了,就不进候选集(见 {@link PluginRegistry})。
+ *       不写库、不改 status,恢复后自然回来。</li>
  * </ul>
  */
 @Service
@@ -31,17 +35,23 @@ public class NavMenuService {
     private static final int MENU = 2;
 
     private final SysMenuMapper menuMapper;
+    private final PluginRegistry plugins;
 
-    public NavMenuService(SysMenuMapper menuMapper) {
+    public NavMenuService(SysMenuMapper menuMapper, PluginRegistry plugins) {
         this.menuMapper = menuMapper;
+        this.plugins = plugins;
     }
 
     public List<NavMenuResp> tree(Collection<String> permissions) {
         // 已按 sort, id 排序:同级节点的顺序就是插入顺序
         List<SysMenu> candidates = menuMapper.selectList(new LambdaQueryWrapper<SysMenu>()
-                .in(SysMenu::getType, DIRECTORY, MENU)
-                .eq(SysMenu::getStatus, 0)
-                .orderByAsc(SysMenu::getSort).orderByAsc(SysMenu::getId));
+                        .in(SysMenu::getType, DIRECTORY, MENU)
+                        .eq(SysMenu::getStatus, 0)
+                        .orderByAsc(SysMenu::getSort).orderByAsc(SysMenu::getId))
+                // 归属插件没装或已停用 → 整条链(目录/菜单)都不进候选,后代自然也跟着消失
+                .stream()
+                .filter(menu -> plugins.isEnabled(menu.getPluginId()))
+                .toList();
         Map<Long, SysMenu> byId = new HashMap<>();
         candidates.forEach(m -> byId.put(m.getId(), m));
 

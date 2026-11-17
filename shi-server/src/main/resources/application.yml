@@ -47,6 +47,25 @@ shi:
     url: ${SHI_FLYWAY_URL:}
     user: ${SHI_FLYWAY_USER:}
     password: ${SHI_FLYWAY_PASSWORD:}
+    # 扩展迁移:业务插件的建表脚本走这里(独立历史表 flyway_schema_history_ext)。
+    # 发行版必须默认开启,否则插件装上了却没有自己的表——表现为接口 500 而不是"插件没装上",很难查。
+    # 只有"迁移由发布流水线单独执行"的运维模式才需要关掉(见文档 02)。
+    ext:
+      enabled: ${SHI_FLYWAY_EXT_ENABLED:true}
+  # 业务插件(文档 16)。插件 jar 通过 -Dloader.path=plugins 挂进来,这里只控制"插件自带的菜单怎么落库与授权"。
+  # 默认值即推荐值:插件声明的菜单自动写入 sys_menu,并授予平台内置套餐(1)与平台管理员角色(1:1)。
+  # 业务租户要看到插件菜单,请在「租户套餐」里勾选,或临时用 grant.extra-roles 指定 租户id:角色id。
+  plugin:
+    register-menus: ${SHI_PLUGIN_REGISTER_MENUS:true}
+    # 插件接口命名空间:插件必须写在 {api-prefix}/{pluginId}/** 下。
+    # 有它,插件被卸载后才能答"请求的模块已关闭",而不是一句通用 404(见文档 16 第 6 节)。
+    api-prefix: ${SHI_PLUGIN_API_PREFIX:/api/v1/plugin}
+    explain-closed-modules: ${SHI_PLUGIN_EXPLAIN_CLOSED:true}
+    # 配置级停用:jar 仍装着,但菜单隐藏、权限不计入、接口一律 404(见文档 16 第 6.3 节)。
+    # 逗号分隔,例如 SHI_PLUGIN_DISABLED=demo,crm;适合按客户灰度关闭某条业务线,取消后立刻恢复。
+    disabled-plugins: ${SHI_PLUGIN_DISABLED:}
+    grant:
+      enabled: ${SHI_PLUGIN_GRANT_ENABLED:true}
   # 运行日志(输出与滚动规则见 logback-spring.xml)。format:text 便于开发阅读,json 供容器/日志平台采集
   log:
     format: ${SHI_LOG_FORMAT:text}

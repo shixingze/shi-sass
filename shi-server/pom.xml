@@ -40,6 +40,15 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <!--
+                      ZIP = PropertiesLauncher。相比默认的 JAR(JarLauncher),
+                      它多支持 -Dloader.path=plugins:运行时把这个目录下的 jar 追加进 classpath,
+                      业务插件因此可以独立构建、独立投放、拿走即下线,而不用重打主包。
+                      插件 jar 是"平铺的普通 jar",不是 nested jar,资源扫描与 Flyway 都能正常读到。
+                    -->
+                    <layout>ZIP</layout>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -53,4 +62,26 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!--
+          开发期专用:把示例业务插件当成普通模块依赖挂进类路径,这样在 IDE 里直接 Run 就能加载插件。
+          原因:loader.path 只被 PropertiesLauncher 读取,而 IDE 的 Spring Boot 运行配置是直接调 main 类,
+          没有 launcher,所以 -Dloader.path 在 IDE 里一律无效。
+
+          用法:IDEA 右侧 Maven 面板 → Profiles → 勾选 plugin-demo → 直接 Run ShiServerApplication。
+          发布/生产不要开这个 profile:生产投放走 plugins/ 目录 + -Dloader.path,主包里不该带业务插件。
+        -->
+        <profile>
+            <id>plugin-demo</id>
+            <dependencies>
+                <dependency>
+                    <groupId>com.shi</groupId>
+                    <artifactId>shi-plugin-demo</artifactId>
+                    <version>${project.version}</version>
+                    <scope>runtime</scope>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
 </project>
