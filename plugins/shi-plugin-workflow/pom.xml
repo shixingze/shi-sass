@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.shi</groupId>
+        <artifactId>shi-saas</artifactId>
+        <version>1.0.0</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>shi-plugin-workflow</artifactId>
+    <packaging>jar</packaging>
+    <name>shi-plugin-workflow</name>
+    <description>
+        工作流插件:一套 JSON 流程契约 + 自研轻量引擎 + Vue3 设计器 + 业务绑定层。
+        引擎只认契约、不认 UI,业务模块通过 WorkflowFacade 发起/审批/撤回,流程通过 BizActionHandler 回调业务,
+        两边不互相写对方的表。插件可独立构建、丢进 plugins/ 即生效。
+    </description>
+
+    <properties>
+        <!-- 插件不发布到制品仓库:交付物就是这个 jar 文件本身 -->
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
+    <dependencies>
+        <!-- 核心由宿主提供,插件 jar 里不能再打一份 -->
+        <dependency>
+            <groupId>com.shi</groupId>
+            <artifactId>shi-spring-boot-starter</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.shi</groupId>
+            <artifactId>shi-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

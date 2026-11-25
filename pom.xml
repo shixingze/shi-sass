@@ -35,6 +35,7 @@
         <module>shi-test</module>
         <module>shi-server</module>
         <module>examples/shi-plugin-demo</module>
+        <module>plugins/shi-plugin-workflow</module>
     </modules>
 
     <properties>

@@ -72,6 +72,21 @@ import type {
   GadgetQuery,
   GadgetCreateReq,
   GadgetUpdateReq,
+  WorkflowDefinition,
+  WorkflowDefinitionDetail,
+  WorkflowDefinitionCreateReq,
+  WorkflowDefinitionSaveReq,
+  WorkflowDefinitionQuery,
+  WorkflowInstance,
+  WorkflowInstanceDetail,
+  WorkflowInstanceQuery,
+  WorkflowStartReq,
+  WorkflowTask,
+  WorkflowTaskQuery,
+  WorkflowCompleteReq,
+  WorkflowLeave,
+  WorkflowLeaveCreateReq,
+  WorkflowLeaveQuery,
 } from './types'
 
 export interface ApiResult<T> {
@@ -144,6 +159,16 @@ const AUDIT = '/api/v1/audit'
  */
 const PLUGIN = '/api/v1/plugin/demo'
 const GADGETS = `${PLUGIN}/gadgets`
+
+/**
+ * 工作流插件的接口前缀。约定依然是 /api/v1/plugin/{pluginId}/**，
+ * 卸载插件后前端能收到「模块已关闭」而不是一个普通 404。
+ */
+const WORKFLOW = '/api/v1/plugin/workflow'
+const WF_DEFINITIONS = `${WORKFLOW}/definitions`
+const WF_INSTANCES = `${WORKFLOW}/instances`
+const WF_TASKS = `${WORKFLOW}/tasks`
+const WF_LEAVES = `${WORKFLOW}/leaves`
 
 /** 查询串:忽略 undefined / null / 空字符串。 */
 export function toQuery(params: object): string {
@@ -394,6 +419,44 @@ export function createApiClient(options: ApiClientOptions = {}) {
       create: (req: GadgetCreateReq) => request<GadgetResp>('POST', GADGETS, req),
       update: (id: string, req: GadgetUpdateReq) => request<GadgetResp>('PUT', `${GADGETS}/${id}`, req),
       remove: (id: string) => request<null>('DELETE', `${GADGETS}/${id}`),
+    },
+    /** 工作流插件(shi-plugin-workflow)。 */
+    workflow: {
+      definitions: {
+        page: (query: WorkflowDefinitionQuery = {}) =>
+          request<PageResult<WorkflowDefinition>>('GET', `${WF_DEFINITIONS}${toQuery(query)}`),
+        options: () => request<WorkflowDefinition[]>('GET', `${WF_DEFINITIONS}/options`),
+        get: (id: string) => request<WorkflowDefinitionDetail>('GET', `${WF_DEFINITIONS}/${id}`),
+        create: (req: WorkflowDefinitionCreateReq) =>
+          request<WorkflowDefinition>('POST', WF_DEFINITIONS, req),
+        save: (id: string, req: WorkflowDefinitionSaveReq) =>
+          request<WorkflowDefinition>('PUT', `${WF_DEFINITIONS}/${id}`, req),
+        publish: (id: string) => request<WorkflowDefinition>('POST', `${WF_DEFINITIONS}/${id}/publish`),
+        remove: (id: string) => request<null>('DELETE', `${WF_DEFINITIONS}/${id}`),
+      },
+      instances: {
+        page: (query: WorkflowInstanceQuery = {}) =>
+          request<PageResult<WorkflowInstance>>('GET', `${WF_INSTANCES}${toQuery(query)}`),
+        get: (id: string) => request<WorkflowInstanceDetail>('GET', `${WF_INSTANCES}/${id}`),
+        byBiz: (bizType: string, bizId: string) =>
+          request<WorkflowInstanceDetail>('GET', `${WF_INSTANCES}/by-biz${toQuery({ bizType, bizId })}`),
+        start: (req: WorkflowStartReq) => request<WorkflowInstance>('POST', WF_INSTANCES, req),
+        withdraw: (id: string, reason?: string) =>
+          request<null>('POST', `${WF_INSTANCES}/${id}/withdraw`, { reason }),
+      },
+      tasks: {
+        page: (query: WorkflowTaskQuery = {}) =>
+          request<PageResult<WorkflowTask>>('GET', `${WF_TASKS}${toQuery(query)}`),
+        complete: (id: string, req: WorkflowCompleteReq) =>
+          request<null>('POST', `${WF_TASKS}/${id}/complete`, req),
+      },
+      leaves: {
+        page: (query: WorkflowLeaveQuery = {}) =>
+          request<PageResult<WorkflowLeave>>('GET', `${WF_LEAVES}${toQuery(query)}`),
+        create: (req: WorkflowLeaveCreateReq) => request<WorkflowLeave>('POST', WF_LEAVES, req),
+        withdraw: (id: string, reason?: string) =>
+          request<null>('POST', `${WF_LEAVES}/${id}/withdraw${toQuery({ reason })}`),
+      },
     },
   }
 }
