@@ -2,7 +2,7 @@ package com.shi.saas.server;
 
 import com.shi.saas.framework.dataclass.DataCipher;
 import com.shi.saas.framework.tenant.TenantContext;
-import com.shi.saas.module.system.service.ConfigService;
+import com.shi.saas.system.service.ConfigService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 

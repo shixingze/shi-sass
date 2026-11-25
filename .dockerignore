@@ -1,4 +1,4 @@
-# 后端镜像的构建上下文。注意:examples/ 必须保留 —— 根 pom 把它列为 module,
+# 后端镜像的构建上下文。注意:plugins/ 必须保留 —— 根 pom 把它列为 module,
 # 即使用 -pl shi-server -am 只构建发行版,Maven 仍需要读到每个模块的 pom。
 .git
 .github

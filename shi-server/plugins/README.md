@@ -14,4 +14,4 @@ java -Dloader.path=plugins -jar shi-server-1.0.0.jar
 - **只支持平铺 jar**:插件必须是普通 jar(不是可执行 fat jar),它依赖的核心能力由主应用提供;
 - **不要重名**:目录里同名 jar 会被后者覆盖,升级时先删旧的再拷新的。
 
-示例插件见 `examples/shi-plugin-demo`,README 里有一条从零到"页面能用"的完整命令。
+示例插件见 `plugins/shi-plugin-demo`,README 里有一条从零到"页面能用"的完整命令。

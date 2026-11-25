@@ -30,11 +30,11 @@
     <modules>
         <module>shi-common</module>
         <module>shi-framework</module>
-        <module>shi-module-system</module>
+        <module>shi-system</module>
         <module>shi-spring-boot-starter</module>
         <module>shi-test</module>
         <module>shi-server</module>
-        <module>examples/shi-plugin-demo</module>
+        <module>plugins/shi-plugin-demo</module>
         <module>plugins/shi-plugin-workflow</module>
     </modules>
 
@@ -69,7 +69,7 @@
             </dependency>
             <dependency>
                 <groupId>com.shi</groupId>
-                <artifactId>shi-module-system</artifactId>
+                <artifactId>shi-system</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

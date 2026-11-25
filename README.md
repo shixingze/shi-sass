@@ -4,7 +4,7 @@
 
 - 后端:Spring Boot 3 + Spring Security + MyBatis-Plus + Flyway + MySQL + Redis
 - 前端:Vue 3 + TypeScript + Ant Design Vue(标准 Vue 项目,npm)
-- 核心作为依赖发布,业务以**插件 jar** 交付:见 [examples/shi-plugin-demo](examples/shi-plugin-demo)
+- 核心作为依赖发布,业务以**插件 jar** 交付:见 [plugins/shi-plugin-demo](plugins/shi-plugin-demo)
 - 许可证:[MIT](LICENSE)
 
 ## 交付形态
@@ -45,8 +45,8 @@ cd web && npm install && npm run typecheck && npm test && npm run build
 ## 装一个业务插件
 
 ```bash
-mvn -pl examples/shi-plugin-demo -am package
-cp examples/shi-plugin-demo/target/shi-plugin-demo-1.0.0.jar shi-server/plugins/
+mvn -pl plugins/shi-plugin-demo -am package
+cp plugins/shi-plugin-demo/target/shi-plugin-demo-1.0.0.jar shi-server/plugins/
 cd shi-server && java -Dloader.path=plugins -jar target/shi-server-1.0.0.jar
 ```
 

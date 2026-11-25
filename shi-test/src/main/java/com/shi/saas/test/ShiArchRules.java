@@ -28,7 +28,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 public final class ShiArchRules {
 
     /** 登录/登出所在类:审计规则唯一豁免的对象。 */
-    private static final String AUTH_CONTROLLER = "com.shi.saas.module.system.controller.AuthController";
+    private static final String AUTH_CONTROLLER = "com.shi.saas.system.controller.AuthController";
 
     /** 写接口:四种写映射之一。 */
     private static final DescribedPredicate<JavaMethod> IS_WRITE_ENDPOINT = new DescribedPredicate<>("写接口") {
@@ -101,17 +101,17 @@ public final class ShiArchRules {
      * 一旦直接调用内部 Service 就会在这里失败,而不是等到升级核心时才炸。
      */
     public static final ArchRule MODULES_MUST_NOT_EXPOSE_INTERNALS = noClasses()
-            .that().resideOutsideOfPackage("com.shi.saas.module.system..")
+            .that().resideOutsideOfPackage("com.shi.saas.system..")
             .and().resideInAPackage("com.shi.saas..")
             .should().dependOnClassesThat().resideInAnyPackage(
-                    "com.shi.saas.module.system.controller..",
-                    "com.shi.saas.module.system.service..",
-                    "com.shi.saas.module.system.mapper..",
-                    "com.shi.saas.module.system.entity..",
-                    "com.shi.saas.module.system.dto..",
-                    "com.shi.saas.module.system.convert..",
-                    "com.shi.saas.module.system.policy..",
-                    "com.shi.saas.module.system.jobs..",
-                    "com.shi.saas.module.system.securitycheck..")
+                    "com.shi.saas.system.controller..",
+                    "com.shi.saas.system.service..",
+                    "com.shi.saas.system.mapper..",
+                    "com.shi.saas.system.entity..",
+                    "com.shi.saas.system.dto..",
+                    "com.shi.saas.system.convert..",
+                    "com.shi.saas.system.policy..",
+                    "com.shi.saas.system.jobs..",
+                    "com.shi.saas.system.securitycheck..")
             .because("模块之间只能通过 api/spi 包或领域事件交互,内部实现随时可变");
 }

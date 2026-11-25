@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.shi.saas.framework.job.JobContext;
 import com.shi.saas.framework.job.JobExecutor;
 import com.shi.saas.framework.job.JobRunner.Outcome;
-import com.shi.saas.module.system.jobs.JobLogCleanupHandler;
+import com.shi.saas.system.jobs.JobLogCleanupHandler;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 

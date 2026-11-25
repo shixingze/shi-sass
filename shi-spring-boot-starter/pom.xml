@@ -22,7 +22,7 @@
         </dependency>
         <dependency>
             <groupId>com.shi</groupId>
-            <artifactId>shi-module-system</artifactId>
+            <artifactId>shi-system</artifactId>
         </dependency>
     </dependencies>
 </project>
