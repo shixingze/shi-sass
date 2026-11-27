@@ -4,7 +4,7 @@ cd /d "%~dp0shi-server"
 
 echo ==========================================
 echo  SHI 后台启动中   端口 18099
-echo  已加载插件: demo / workflow
+echo  已加载插件: demo
 echo  关闭此窗口即停止服务
 echo ==========================================
 echo.

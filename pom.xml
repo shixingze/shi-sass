@@ -34,7 +34,6 @@
         <module>shi-spring-boot-starter</module>
         <module>shi-server</module>
         <module>plugins/shi-plugin-demo</module>
-        <module>plugins/shi-plugin-workflow</module>
     </modules>
 
     <properties>
