@@ -10,37 +10,58 @@
   --shi-primary: #42b883;
 
   /* 画布与表面 */
-  --shi-content-bg: #f5f7fa;
+  /* 画布比纯白压深一档:白卡片才浮得起来,整屏不至于"一片白" */
+  --shi-content-bg: #eef1f5;
   --shi-surface: #ffffff;
-  --shi-surface-2: #fafbfc;
+  /* 表头底色,要比画布和白卡片都明显一档,否则表头等于没有 */
+  --shi-surface-2: #f4f6f9;
   --shi-surface-hover: #f2f4f7;
 
   /* 线条 */
-  --shi-border: #ebeef3;
+  /* 边框承担卡片轮廓,浅到看不见就等于没有边框 */
+  --shi-border: #e2e7ee;
   --shi-divider: #f0f2f5;
   --shi-divider-strong: #e3e7ec;
 
   /* 文字 */
   --shi-text: #1f2329;
-  --shi-text-secondary: #5b6472;
+  --shi-text-secondary: #5f6875;
   --shi-text-muted: #98a1ad;
 
   /* 阴影与主题色淡底 */
-  --shi-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shi-shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.05);
   --shi-shadow-md: 0 6px 16px rgba(15, 23, 42, 0.08);
   --shi-tint: color-mix(in srgb, var(--shi-primary) 12%, #ffffff);
+
+  /* 圆角档位:基准由「主题配置 → 全局圆角」写入,sm/lg 由 store 推导后一起写到 <html>。
+     组件里一律用 var(),不要再写死 4/6/8px,否则圆角调到 0 时会有地方还圆着。
+     antd 组件(按钮/输入/表格/弹窗)由 App.vue 的同名 token 控制,两边数值来自同一份配置。 */
+  --shi-radius: 6px;
+  --shi-radius-sm: 4px;
+  --shi-radius-xs: 2px;
+  --shi-radius-lg: 8px;
 
   /* 滚动条:轨道透明,滑块用半透明中性色,悬停加深 */
   --shi-scroll-thumb: rgba(15, 23, 42, 0.2);
   --shi-scroll-thumb-hover: rgba(15, 23, 42, 0.36);
 
-  /* 侧栏:白天浅底深字,夜晚近黑底浅字 */
+  /* 侧栏:白天浅底深字,夜晚近黑底浅字。
+     这一组变量也是「主题配置 → 左侧菜单」颜色组对外暴露的入口:
+     抽屉里改颜色 = 往 <html> 写同名内联变量,这里保持默认值即可。 */
   --shi-sider-bg: #ffffff;
   --shi-sider-border: #eef0f4;
   --shi-sider-text: #5b6472;
+  /* 悬浮/强调文字;侧栏标题(logo)也吃这个色,换深色侧栏时标题才不会黑底黑字 */
   --shi-sider-text-hover: #1f2329;
-  --shi-sider-logo: #1f2329;
-  --shi-sider-scroll: rgba(15, 23, 42, 0.16);
+  /* 悬浮背景:默认由主题色淡混而成,换主题色自动跟随 */
+  --shi-sider-hover-bg: color-mix(in srgb, var(--shi-primary) 14%, transparent);
+  /* 按下/焦点背景,比悬浮再深一档 */
+  --shi-sider-press-bg: color-mix(in srgb, var(--shi-primary) 22%, transparent);
+  /* 选中背景与选中文字;默认选中背景跟随主题色 */
+  --shi-sider-active-bg: var(--shi-primary);
+  --shi-sider-active-text: #ffffff;
+  /* 滚动条滑块由文字色派生:侧栏换成深底、文字变浅时,滑块自动跟着变浅,不会黑底黑条 */
+  --shi-sider-scroll: color-mix(in srgb, var(--shi-sider-text) 30%, transparent);
 
   color-scheme: light;
 }
@@ -70,8 +91,11 @@ html[data-theme='dark'] {
   --shi-sider-border: #1f242b;
   --shi-sider-text: rgba(255, 255, 255, 0.66);
   --shi-sider-text-hover: #ffffff;
-  --shi-sider-logo: #f5f7fa;
-  --shi-sider-scroll: rgba(255, 255, 255, 0.18);
+  --shi-sider-hover-bg: color-mix(in srgb, var(--shi-primary) 24%, transparent);
+  --shi-sider-press-bg: color-mix(in srgb, var(--shi-primary) 34%, transparent);
+  --shi-sider-active-bg: var(--shi-primary);
+  --shi-sider-active-text: #ffffff;
+  /* 深色模式下不再单独写 --shi-sider-scroll:它由 --shi-sider-text 派生,自动变浅 */
 
   color-scheme: dark;
 }
@@ -200,7 +224,8 @@ html[data-theme='dark'] {
   padding: 0;
 }
 .shi-logo__text {
-  color: var(--shi-sider-logo);
+  /* 跟着"悬浮/强调文字色"走:深色侧栏下标题自动变浅色 */
+  color: var(--shi-sider-text-hover);
   font-size: 16px;
   font-weight: 600;
   letter-spacing: 0.5px;
@@ -225,7 +250,7 @@ html[data-theme='dark'] {
   margin: 2px 10px;
   padding-inline: 12px !important;
   width: auto;
-  border-radius: 6px;
+  border-radius: var(--shi-radius);
   color: var(--shi-sider-text);
   font-weight: 400;
   /* 只过渡底色。文字颜色若一起过渡,点击瞬间会看到"深灰 → 白"的渐变,像是先黑再白闪一下 */
@@ -235,7 +260,7 @@ html[data-theme='dark'] {
 .shi-sider .shi-menu .ant-menu-item:not(.ant-menu-item-selected):hover,
 .shi-sider .shi-menu .ant-menu-submenu-title:hover {
   color: var(--shi-sider-text-hover);
-  background-color: color-mix(in srgb, var(--shi-primary) 14%, transparent);
+  background-color: var(--shi-sider-hover-bg);
 }
 /*
  * 菜单标题是 <li><span class="ant-menu-title-content"><a>…</a></span></li>。
@@ -253,7 +278,7 @@ html[data-theme='dark'] {
 .shi-sider .shi-menu .ant-menu-submenu-title:active,
 .shi-sider .shi-menu .ant-menu-item:focus-visible,
 .shi-sider .shi-menu .ant-menu-submenu-title:focus-visible {
-  background-color: color-mix(in srgb, var(--shi-primary) 22%, transparent);
+  background-color: var(--shi-sider-press-bg);
   outline: none;
 }
 .shi-sider .shi-menu .ant-menu-item:focus,
@@ -264,20 +289,20 @@ html[data-theme='dark'] {
 .shi-sider .shi-menu .ant-menu-submenu-title::after {
   border-color: var(--shi-primary) !important;
 }
-/* 选中:主色实底 + 白字。hover / 按下 / 焦点 / 已选中再点击都保持白色,不被浅色主题的深色规则抢回去 */
+/* 选中:主色实底 + 白字。hover / 按下 / 焦点 / 已选中再点击都保持选中配色,不被浅色主题的深色规则抢回去 */
 .shi-sider .shi-menu .ant-menu-item-selected,
 .shi-sider .shi-menu .ant-menu-item-selected:hover,
 .shi-sider .shi-menu .ant-menu-item-selected:focus,
 .shi-sider .shi-menu .ant-menu-item-selected:focus-visible,
 .shi-sider .shi-menu .ant-menu-item-selected:active {
-  color: #fff !important;
-  background-color: var(--shi-primary) !important;
+  color: var(--shi-sider-active-text) !important;
+  background-color: var(--shi-sider-active-bg) !important;
   box-shadow: var(--shi-shadow-sm);
 }
-/* 选中项文字下沉到 <a> 上再钉一次,浏览器默认链接色 / 链接态样式都盖不掉白字 */
+/* 选中项文字下沉到 <a> 上再钉一次,浏览器默认链接色 / 链接态样式都盖不掉它 */
 .shi-sider .shi-menu .ant-menu-item-selected .ant-menu-title-content,
 .shi-sider .shi-menu .ant-menu-item-selected .ant-menu-title-content a {
-  color: #fff !important;
+  color: var(--shi-sider-active-text) !important;
 }
 .shi-sider .shi-menu .ant-menu-submenu .ant-menu {
   padding: 4px 0;
@@ -300,8 +325,8 @@ html[data-theme='dark'] {
   color: inherit;
 }
 .ant-menu-submenu-popup > .ant-menu .ant-menu-item-selected {
-  color: #fff !important;
-  background-color: var(--shi-primary) !important;
+  color: var(--shi-sider-active-text) !important;
+  background-color: var(--shi-sider-active-bg) !important;
 }
 
 /* ================== 顶部 Header ================== */
@@ -319,7 +344,9 @@ html[data-theme='dark'] {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--shi-divider);
+  /* 白顶栏挨着灰画布,靠一条 1px 浅线分不开;换成极轻投影才有"浮在上面"的层次 */
+  border-bottom: 1px solid transparent;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
   gap: 12px;
 }
 .shi-header__left {
@@ -417,7 +444,7 @@ html[data-theme='dark'] {
   overflow: auto;
   margin: 16px;
   /* 浅灰画布:列表页的白色卡片才能浮起来(见下面「列表页」) */
-  background: var(--shi-content-bg, #f5f7fa);
+  background: var(--shi-content-bg, #eef1f5);
 }
 
 /* ================== 列表页(表格统一规范) ================== */
@@ -432,11 +459,11 @@ html[data-theme='dark'] {
   gap: 12px;
 }
 
-/* 卡片:白底 + 8px 圆角 + 1px 淡边框 + 极轻投影(夜色下换成深底) */
+/* 卡片:白底 + var(--shi-radius-lg) 圆角 + 1px 淡边框 + 极轻投影(夜色下换成深底) */
 .shi-page__card {
   background: var(--shi-surface);
   border: 1px solid var(--shi-border);
-  border-radius: 8px;
+  border-radius: var(--shi-radius-lg);
   box-shadow: var(--shi-shadow-sm);
 }
 

@@ -26,6 +26,13 @@ public class ShiFlywayProperties {
     private int connectRetries = 10;
     private String encoding = "UTF-8";
 
+    /**
+     * 启动迁移前先执行 repair:用本地脚本的校验和覆盖历史表里已执行脚本的校验和。
+     * 仅用于"已执行过的迁移脚本被有意修改"的场景(本地/开发库);生产保持 false,
+     * 生产上的脚本变更新增 V 版本脚本,而不是改旧的。
+     */
+    private boolean repairOnStartup = false;
+
     private final Core core = new Core();
     private final Ext ext = new Ext();
 

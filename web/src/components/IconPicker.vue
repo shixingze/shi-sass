@@ -135,7 +135,7 @@ function choose(name: string) {
   cursor: pointer;
   background: transparent;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--shi-radius);
 }
 .shi-icon-cell:hover {
   color: var(--shi-primary, #1677ff);

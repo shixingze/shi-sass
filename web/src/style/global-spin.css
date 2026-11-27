@@ -14,7 +14,7 @@
   align-items: center;
   gap: 12px;
   padding: 24px 28px;
-  border-radius: 8px;
+  border-radius: var(--shi-radius-lg, 8px);
   background: var(--shi-surface, #ffffff);
   box-shadow: var(--shi-shadow-md, 0 6px 24px rgba(0, 0, 0, 0.15));
   min-width: 160px;

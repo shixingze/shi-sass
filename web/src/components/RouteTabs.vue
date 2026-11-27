@@ -33,7 +33,7 @@ function scrollActiveIntoView() {
   const root = scrollEl.value
   if (!root) return
   const el = root.querySelector<HTMLElement>(`.shi-tab.is-active`)
-  // jsdom(单元测试)没有实现 scrollIntoView,这里做能力检测避免抛错
+  // 部分环境没有实现 scrollIntoView,这里做能力检测避免抛错
   if (el && typeof el.scrollIntoView === 'function') {
     el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
   }
@@ -232,7 +232,7 @@ const visible = computed(() => tabs.list.length > 1 || (tabs.list[0] && !tabs.li
   flex: 0 0 auto;
   height: 28px;
   padding: 0 10px;
-  border-radius: 6px;
+  border-radius: var(--shi-radius);
   color: var(--shi-text-secondary);
   font-size: 13px;
   line-height: 1;
@@ -317,7 +317,7 @@ const visible = computed(() => tabs.list.length > 1 || (tabs.list[0] && !tabs.li
   height: 28px;
   padding: 0;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--shi-radius);
   background: transparent;
   color: var(--shi-text-secondary);
   font-size: 14px;
@@ -342,14 +342,14 @@ const visible = computed(() => tabs.list.length > 1 || (tabs.list[0] && !tabs.li
   list-style: none;
   background: var(--shi-surface);
   border: 1px solid var(--shi-border);
-  border-radius: 8px;
+  border-radius: var(--shi-radius-lg);
   box-shadow: var(--shi-shadow-md);
   font-size: 13px;
   min-width: 110px;
 }
 .shi-tabs__ctx li {
   padding: 6px 10px;
-  border-radius: 6px;
+  border-radius: var(--shi-radius);
   cursor: pointer;
   color: var(--shi-text);
 }

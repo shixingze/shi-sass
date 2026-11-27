@@ -222,7 +222,7 @@ async function save() {
   flex: none;
   width: 56px;
   height: 56px;
-  border-radius: 8px;
+  border-radius: var(--shi-radius-lg);
 }
 
 .shi-profile__avatar-img {
@@ -277,7 +277,7 @@ async function save() {
   gap: 6px;
   margin: 0 0 16px;
   padding: 8px 10px;
-  border-radius: 4px;
+  border-radius: var(--shi-radius-sm);
   background: var(--shi-surface-2);
   color: var(--shi-text-secondary);
   font-size: 12px;

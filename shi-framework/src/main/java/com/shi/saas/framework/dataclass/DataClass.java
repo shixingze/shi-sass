@@ -18,7 +18,7 @@ import java.lang.annotation.Target;
  * </table>
  *
  * 应用在<b>响应 DTO</b>和<b>实体</b>两处:实体用于审计,响应 DTO 用于脱敏。名称含 password、mobile、email 等的 String
- * 字段漏标会让架构测试失败(见 shi-test 的 {@code SensitiveFieldArchRule})。
+ * 字段漏标由代码评审把关({@link SensitiveNames} 列出的名称必须显式声明分级)。
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)

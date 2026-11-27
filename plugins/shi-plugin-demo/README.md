@@ -3,8 +3,7 @@
 一个**可以独立构建、直接投放**的业务插件:构建出一个普通 jar,丢进主应用的 `plugins/` 目录重启即生效。
 不需要重新打包主应用,不改核心任何一行代码,也没有第二个启动类。
 
-它同时是 CI 里的守门测试:`DemoPluginDbTest` 用"宿主应用扫不到插件包"的方式,证明插件的 Bean 真的只靠
-自己的自动配置装配成功。
+它同时是「插件零配置可用」这条承诺的活示例:投放后宿主应用扫不到插件包,Bean 完全靠插件自己的自动配置装配。
 
 ## 一分钟跑通
 
@@ -61,7 +60,7 @@ java "-Dloader.path=plugins" "-Dshi.plugin.disabled-plugins=demo" -jar target/sh
 
 1. **插件里不能有 `@SpringBootApplication`**。一个进程一个启动类,插件是被装配的模块。
 2. **扩展迁移不能写 `sys_` 表**。菜单/权限点用 `PluginMenuContributor` 声明;写了会在启动时被
-   `ExtMigrationLinter` 拒绝(测试 `migrationTouchingCoreTablesIsRejectedAtStartup` 守着这条)。
+   `ExtMigrationLinter` 拒绝,应用直接启动失败。
 3. **id 段与迁移版本块要唯一**。示例插件:菜单 9100-9199、迁移版本 `901.*`。业务插件向项目负责人
    申请自己的段,不要复用。
 

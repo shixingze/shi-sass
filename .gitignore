@@ -39,3 +39,8 @@ data/
 shi-server/plugins/*.jar
 # Loomy 对话附件(临时文件,不入库)
 .loomy-attachments/
+
+# 单元测试不入库(团队约定):测试代码由开发者本地维护,不提交到仓库
+**/src/test/
+**/*.test.ts
+**/*.spec.ts

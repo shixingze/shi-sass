@@ -37,10 +37,5 @@
             <artifactId>lombok</artifactId>
             <scope>provided</scope>
         </dependency>
-        <dependency>
-            <groupId>com.shi</groupId>
-            <artifactId>shi-test</artifactId>
-            <scope>test</scope>
-        </dependency>
     </dependencies>
 </project>

@@ -13,6 +13,17 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.core.Ordered;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
+/**
+ * Web 层的自动装配:序列化约定、链路 ID、全局异常与幂等去重。
+ *
+ * <p>过滤器顺序是写死的,不靠扫描:
+ * {@code TraceIdFilter} 取最高优先级——后面所有日志与审计都要能拿到 traceId;
+ * {@code IdempotencyFilter} 排 100——必须在安全链(默认 -100)之后才拿得到登录主体,
+ * 又要早于业务,重复请求根本不会进 Controller。
+ *
+ * <p>只有 Servlet 应用才生效({@code @ConditionalOnWebApplication(type = SERVLET)}),
+ * 纯批处理场景不会白白注册这些过滤器。
+ */
 @AutoConfiguration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @EnableConfigurationProperties({TenantProperties.class, IdempotencyProperties.class})

@@ -1,13 +1,26 @@
-# 本地开发专用。切勿在生产启用 dev profile。
+# ============================================================================
+# 本地开发 Profile
+# 启用方式:--spring.profiles.active=dev 或环境变量 SPRING_PROFILES_ACTIVE=dev。
+# 切勿在生产启用:这里为方便本地 http 调试放宽了 Cookie 与安全策略。
+# ============================================================================
 shi:
+  flyway:
+    # 开发库允许"改已执行过的迁移脚本":启动时先 repair 用本地校验和覆盖历史表记录,
+    # 再走正常增量迁移。生产不要开(生产只追加新版本脚本)
+    repair-on-startup: true
   security:
-    permit-api-docs: true          # 开发时放行 OpenAPI / Swagger UI
+    # 开发时放行 OpenAPI / Swagger UI(生产由安全链统一拒绝,避免接口文档外泄)
+    permit-api-docs: true
+    # 内容安全策略(CSP)。开发期允许内联脚本与样式,便于 Vite HMR 与调试;
+    # 生产使用 application.yml 中的严格策略
     content-security-policy: "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
     session:
-      cookie-secure: false         # 本地用 http 访问,Secure Cookie 不会被浏览器回传
+      # 本地用 http 访问,Secure Cookie 不会被浏览器回传
+      cookie-secure: false
 
 logging:
   level:
+    # 开发期本项目代码开 DEBUG,便于看到 SQL、权限与租户上下文
     com.shi.saas: ${SHI_LOG_LEVEL_APP:debug}
     # 用户表的 SQL 参数里含密码哈希:即使是开发环境也不要打印
     com.shi.saas.system.mapper.SysUserMapper: info

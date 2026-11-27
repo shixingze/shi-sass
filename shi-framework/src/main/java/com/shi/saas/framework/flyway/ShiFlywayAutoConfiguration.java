@@ -61,7 +61,7 @@ public class ShiFlywayAutoConfiguration {
         if (extFlyway != null && props.getExt().isLint()) {
             preCheck = () -> lintExtScripts(props.getExt().getLocations());
         }
-        return new ShiFlywayMigrator(core, extFlyway, preCheck);
+        return new ShiFlywayMigrator(core, extFlyway, preCheck, props.isRepairOnStartup());
     }
 
     private FluentConfiguration base(DataSource appDataSource, ShiFlywayProperties props,

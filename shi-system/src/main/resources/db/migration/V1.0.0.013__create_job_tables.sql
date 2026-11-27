@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS `sys_job_log` (
   KEY `idx_status_started` (`status`, `started_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='定时任务执行日志(按保留期清理)';
 
--- 内置任务:ID 固定,代码和测试按处理器名称引用
+-- 内置任务:ID 固定,代码按处理器名称引用
 INSERT INTO `sys_job` (`id`, `name`, `handler`, `params`, `cron_expression`, `status`, `lock_at_most_seconds`, `builtin`, `remark`) VALUES
 (1, '租户到期扫描', 'tenant.expiry-sweep', NULL,  '0 * * * * *',  0, 300, 1, '租户到期后使其在线会话失效;每分钟一次'),
 (2, '任务日志清理', 'job.log-cleanup',     NULL,  '0 30 3 * * *', 0, 600, 1, '清理超过保留期的执行日志,并结束已中断的运行记录;参数为保留天数,默认 30');

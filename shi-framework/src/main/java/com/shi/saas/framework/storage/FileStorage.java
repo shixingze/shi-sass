@@ -3,7 +3,7 @@ package com.shi.saas.framework.storage;
 import java.io.InputStream;
 
 /**
- * 文件存储 SPI(归档文档 10)。业务代码只依赖这个接口,不关心文件落在本地磁盘还是对象存储:
+ * 文件存储 SPI。业务代码只依赖这个接口,不关心文件落在本地磁盘还是对象存储:
  * <ul>
  *   <li>默认实现是 {@link LocalFileStorage}(单机/共享卷);接入 S3、OSS、MinIO 时提供自己的 Bean 即可,
  *       框架的实现带 {@code @ConditionalOnMissingBean} 会自动让位。</li>

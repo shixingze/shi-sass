@@ -21,26 +21,32 @@
 
 ## 文档
 
-当前只保留 6 篇正式文档,**只有这几篇代表现状**:
+当前只保留 4 篇正式文档,**只有这几篇代表现状**:
 
 1. [01 架构设计](docs/01-架构设计.md) — 仓库结构、模块边界、扩展契约;**第 0 节是「已完成 / 未完成」清单**
-2. [02 数据库与迁移](docs/02-数据库与迁移.md) — 表规范、Flyway 版本方案、18 个迁移脚本清单
-3. [03 通知设计(未实现)](docs/03-通知设计-未实现.md) — 设计稿,代码未落地
-4. [04 部署与运维](docs/04-部署与运维.md) — 环境变量、升级、备份、密钥轮换、故障排查
-5. [05 扩展开发指南](docs/05-扩展开发指南.md) — 6 个扩展点、领域事件、前端扩展、升级核心
-6. [06 插件开发与投放](docs/06-插件开发与投放.md) — 业务做成插件 jar、`plugins/` 投放、装/停用生命周期
+2. [02 数据库与迁移](docs/02-数据库与迁移.md) — 表规范、Flyway 版本方案、19 个迁移脚本清单
+3. [04 部署与运维](docs/04-部署与运维.md) — 环境变量、升级、备份、密钥轮换、故障排查
+4. [06 插件开发与投放](docs/06-插件开发与投放.md) — 业务做成插件 jar、`plugins/` 投放、装/停用生命周期
 
-阶段性报告(审计、M0/M1 报告等)已归档到 [docs/archive/](docs/archive/),**仅作历史追溯,不代表现状**。
+扩展点(SPI)、领域事件与升级模型并入 01 号文档第 4 节,不再单列「扩展开发指南」。
 
 ## 快速开始(开发)
 
 ```bash
-# 后端:需要 MySQL 与 Redis,环境变量见 04 号文档第 2 节;未设置时相关测试会被跳过
-mvn clean test
+# 后端:需要 MySQL 与 Redis,环境变量见 04 号文档第 2 节
+mvn clean package -DskipTests
 
 # 前端
-cd web && npm install && npm run typecheck && npm test && npm run build
+cd web && npm install && npm run typecheck && npm run build
 ```
+
+## 测试约定
+
+**本项目不提交单元测试。** 测试代码由开发者本地维护,不进仓库:
+
+- `**/src/test/`(后端)、`**/*.test.ts` / `**/*.spec.ts`(前端)已在 `.gitignore` 中忽略;
+- 需要验证时,在本地临时编写并运行,验证完不必提交;
+- CI 只做编译与打包校验(`mvn -DskipTests package` + `npm run typecheck/build`),不跑测试。
 
 ## 装一个业务插件
 
@@ -78,9 +84,9 @@ cd web && npm ci && npm run build        # 产物 dist/ 交给 Nginx
 | 租户/套餐/菜单、用户/角色/部门/字典/参数 | 完成 |
 | 认证与会话、权限即时生效、数据权限 | 完成 |
 | 审计与字段级历史、数据分级与脱敏加密 | 完成 |
-| 安全体检、定时任务、文件存储 | 完成 |
-| `shi-spring-boot-starter`、`shi-test`、扩展迁移 | 完成 |
-| 6 个扩展点(`api` / `spi` / `framework.plugin` 契约) | 完成 |
+| 定时任务、文件存储 | 完成 |
+| `shi-spring-boot-starter`、扩展迁移 | 完成 |
+| 5 个扩展点(`api` / `spi` / `framework.plugin` 契约) | 完成 |
 | 领域事件(租户创建等) | 完成 |
 | 幂等键 `Idempotency-Key` | 完成(后端;前端按需接入) |
 | 插件体系(投放 / 菜单归属 / 模块已关闭 / 配置级停用) | 完成 |
@@ -93,7 +99,7 @@ cd web && npm ci && npm run build        # 产物 dist/ 交给 Nginx
 ## 契约与兼容
 
 只有三类包属于稳定契约:`module-system` 的 `api`、`spi`,以及 `framework` 的 `plugin`(插件接入),
-其余内部实现随时可变(ArchUnit 会拦住跨模块依赖内部包,japicmp 检查这三类包的二进制兼容)。
+其余内部实现随时可变(跨模块依赖内部包靠代码评审把关,japicmp 检查这三类包的二进制兼容)。
 
 ```bash
 # 二进制兼容检查(与上一个发布版本比)

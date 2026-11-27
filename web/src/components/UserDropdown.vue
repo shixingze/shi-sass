@@ -129,7 +129,7 @@ const tenantLabel = computed(() => {
   height: 32px;
   padding: 0 7px 0 4px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--shi-radius);
   background: transparent;
   color: var(--shi-text);
   font-size: 13px;
@@ -148,7 +148,7 @@ const tenantLabel = computed(() => {
   box-sizing: border-box;
   width: 26px;
   height: 26px;
-  border-radius: 6px;
+  border-radius: var(--shi-radius);
   background: var(--shi-primary, #1677ff);
   color: #fff;
   font-size: 12px;
@@ -189,7 +189,7 @@ const tenantLabel = computed(() => {
   padding: 4px;
   background: var(--shi-surface);
   border: 1px solid var(--shi-border);
-  border-radius: 6px;
+  border-radius: var(--shi-radius);
   box-shadow: var(--shi-shadow-md);
 }
 
@@ -203,7 +203,7 @@ const tenantLabel = computed(() => {
 .shi-user__avatar--lg {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: var(--shi-radius-lg);
   font-size: 15px;
 }
 
@@ -244,7 +244,7 @@ const tenantLabel = computed(() => {
   height: 34px;
   padding: 0 10px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--shi-radius-sm);
   background: transparent;
   color: var(--shi-text);
   font-size: 13px;

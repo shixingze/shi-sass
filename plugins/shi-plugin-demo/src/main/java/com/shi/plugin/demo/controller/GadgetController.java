@@ -27,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>三个约定与核心模块完全一致,插件也必须遵守:
  * <ul>
- *   <li>入参出参只用 Req/Resp,不暴露 Entity(ArchUnit 规则会拦);</li>
+ *   <li>入参出参只用 Req/Resp,不暴露 Entity;</li>
  *   <li>写接口必须带 {@code @AuditLog},否则变更不可追溯;</li>
  *   <li>权限串形如 {@code plugin:demo:gadget:list},与菜单里的 permission 一字不差。</li>
  * </ul>

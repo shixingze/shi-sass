@@ -4,7 +4,6 @@ com.shi.saas.framework.security.ShiSecurityAutoConfiguration
 com.shi.saas.framework.web.ShiWebAutoConfiguration
 com.shi.saas.framework.audit.ShiAuditAutoConfiguration
 com.shi.saas.framework.dataclass.DataClassAutoConfiguration
-com.shi.saas.framework.securitycheck.SecurityCheckAutoConfiguration
 com.shi.saas.framework.job.ShiJobAutoConfiguration
 com.shi.saas.framework.storage.ShiStorageAutoConfiguration
 com.shi.saas.framework.plugin.ShiPluginAutoConfiguration

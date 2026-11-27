@@ -42,8 +42,26 @@ public class AuditInterceptor implements MethodInterceptor {
 
     static final String MASKED = "******";
     private static final Pattern SENSITIVE_PARAM = Pattern.compile("(?i)(password|passwd|pwd|secret|token|credential|key)");
-    private static final int MAX_PARAMS = 30;
-    private static final int MAX_VALUE = 200;
+
+    /** 一次审计最多记录多少个查询参数,避免参数爆炸。 */
+    private static final int MAX_PARAM_COUNT = 30;
+    /** 单个参数名(JSON 键)的最大长度。 */
+    private static final int MAX_PARAM_KEY = 64;
+    /** 单个参数值的最大长度。 */
+    private static final int MAX_PARAM_VALUE = 200;
+    /** 多值参数最多记录几个值。 */
+    private static final int MAX_PARAM_VALUES = 10;
+
+    // 以下与 sys_audit_log 的列宽一致:超长先截断,避免因一条过长记录导致整次审计写入失败。
+    private static final int MAX_BIZ_ID = 64;
+    private static final int MAX_REQUEST_URI = 255;
+    private static final int MAX_CLIENT_IP = 45;      // IPv6 文本表示最长 45 个字符
+    private static final int MAX_USER_AGENT = 255;
+    private static final int MAX_TRACE_ID = 64;
+    private static final int MAX_ERROR_MESSAGE = 500;
+
+    /** 追溯 ShiException 时向 cause 链最多下探多少层,防止异常链成环。 */
+    private static final int MAX_CAUSE_DEPTH = 10;
 
     private final ObjectProvider<AuditSink> sinks;
     private final ObjectProvider<AuditEnricher> enrichers;
@@ -121,23 +139,30 @@ public class AuditInterceptor implements MethodInterceptor {
         List<FieldChange> changes = failure == null ? List.copyOf(scope.changes()) : List.of();
         String bizId = scope.bizId() != null ? scope.bizId() : evaluateBizId(meta, method, args, result);
 
-        AuditEntry entry = new AuditEntry(
-                tenantId,
-                actor == null ? ActorType.SYSTEM.code() : actor.actorType().code(),
-                actor == null ? null : actor.userId(),
-                actor == null ? null : actor.username(),
-                actor == null ? null : actor.onBehalfOf(),
-                meta.module(), meta.action(), meta.type().code(),
-                blankToNull(meta.bizType()), truncate(bizId, 64),
-                request == null ? null : request.getMethod(),
-                request == null ? null : truncate(request.getRequestURI(), 255),
-                request == null ? null : sanitizedParams(request),
-                changes,
-                truncate(client.ip(), 45), truncate(client.userAgent(), 255),
-                truncate(MDC.get(TraceIdFilter.MDC_KEY), 64),
-                resultCode, truncate(error, 500),
-                (int) ((System.nanoTime() - start) / 1_000_000),
-                enrich(meta, truncate(bizId, 64)));
+        // 用 builder 而不是 21 个位置参数:字段多,位置一旦调整就是静默错位
+        AuditEntry entry = AuditEntry.builder()
+                .tenantId(tenantId)
+                .actorType(actor == null ? ActorType.SYSTEM.code() : actor.actorType().code())
+                .userId(actor == null ? null : actor.userId())
+                .username(actor == null ? null : actor.username())
+                .onBehalfOf(actor == null ? null : actor.onBehalfOf())
+                .module(meta.module())
+                .action(meta.action())
+                .opType(meta.type().code())
+                .bizType(blankToNull(meta.bizType()))
+                .bizId(truncate(bizId, MAX_BIZ_ID))
+                .httpMethod(request == null ? null : request.getMethod())
+                .requestUri(request == null ? null : truncate(request.getRequestURI(), MAX_REQUEST_URI))
+                .requestParams(request == null ? null : sanitizedParams(request))
+                .changes(changes)
+                .clientIp(truncate(client.ip(), MAX_CLIENT_IP))
+                .userAgent(truncate(client.userAgent(), MAX_USER_AGENT))
+                .traceId(truncate(MDC.get(TraceIdFilter.MDC_KEY), MAX_TRACE_ID))
+                .resultCode(resultCode)
+                .errorMessage(truncate(error, MAX_ERROR_MESSAGE))
+                .durationMs((int) ((System.nanoTime() - start) / 1_000_000))
+                .context(enrich(meta, truncate(bizId, MAX_BIZ_ID)))
+                .build();
 
         boolean any = false;
         for (AuditSink sink : sinks.orderedStream().toList()) {
@@ -201,17 +226,17 @@ public class AuditInterceptor implements MethodInterceptor {
         }
         Map<String, Object> result = new LinkedHashMap<>();
         for (Map.Entry<String, String[]> e : raw.entrySet()) {
-            if (result.size() >= MAX_PARAMS) {
+            if (result.size() >= MAX_PARAM_COUNT) {
                 break;
             }
-            String key = truncate(e.getKey(), 64);
+            String key = truncate(e.getKey(), MAX_PARAM_KEY);
             if (SENSITIVE_PARAM.matcher(key).find()) {
                 result.put(key, MASKED);
                 continue;
             }
             String[] values = e.getValue();
-            result.put(key, values.length == 1 ? truncate(values[0], MAX_VALUE)
-                    : Arrays.stream(values).limit(10).map(v -> truncate(v, MAX_VALUE)).toList());
+            result.put(key, values.length == 1 ? truncate(values[0], MAX_PARAM_VALUE)
+                    : Arrays.stream(values).limit(MAX_PARAM_VALUES).map(v -> truncate(v, MAX_PARAM_VALUE)).toList());
         }
         return result;
     }
@@ -223,7 +248,7 @@ public class AuditInterceptor implements MethodInterceptor {
 
     private static ShiException findShi(Throwable throwable) {
         Throwable current = throwable;
-        for (int depth = 0; current != null && depth < 10; depth++) {
+        for (int depth = 0; current != null && depth < MAX_CAUSE_DEPTH; depth++) {
             if (current instanceof ShiException shi) {
                 return shi;
             }

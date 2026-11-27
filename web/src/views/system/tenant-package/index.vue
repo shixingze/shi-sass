@@ -207,7 +207,7 @@ onMounted(load)
 
     <template v-if="!editing?.builtin">
       <h4>包含的菜单与按钮权限</h4>
-      <p class="shi-hint">套餐是租户权限的上限。平台专属功能(菜单、租户、套餐、安全体检管理)不能加入套餐。</p>
+      <p class="shi-hint">套餐是租户权限的上限。平台专属功能(菜单、租户、套餐管理)不能加入套餐。</p>
       <MenuTreePicker v-model="checked" :menus="menus" />
     </template>
 

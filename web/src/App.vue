@@ -17,6 +17,7 @@ const theme = useThemeStore()
 // 否则 antd 组件(表格、输入框)会比卡片深一档,看起来像拼起来的。
 const antTheme = computed(() => {
   const dark = theme.isDark
+  const r = theme.radius
   return {
     algorithm: dark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
     token: {
@@ -24,10 +25,18 @@ const antTheme = computed(() => {
       colorLink: theme.preset.primary,
       colorLinkHover: theme.preset.primaryAccent,
       colorLinkActive: theme.preset.primary,
-      colorBgLayout: dark ? '#0b0d10' : '#f5f7fa',
+      // 布局底色必须与 shi.css 的 --shi-content-bg 一致:内容区四周的留白走的是 Layout 底色,
+      // 两边不一致就会在画布外露出"白框套灰块"
+      colorBgLayout: dark ? '#0b0d10' : '#eef1f5',
       colorBgContainer: dark ? '#14171c' : '#ffffff',
       colorBgElevated: dark ? '#191d23' : '#ffffff',
-      colorBorderSecondary: dark ? '#232830' : '#f0f0f0',
+      colorBorderSecondary: dark ? '#232830' : '#e2e7ee',
+      // 全局圆角:antd 组件(按钮/输入/表格/弹窗/下拉)全部由这四个 token 推导,
+      // 数值与 shi.css 的 --shi-radius 系列变量同源(都来自 theme.radius)
+      borderRadius: r.base,
+      borderRadiusLG: r.lg,
+      borderRadiusSM: r.sm,
+      borderRadiusXS: r.xs,
     },
   }
 })

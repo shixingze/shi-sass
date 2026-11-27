@@ -1,4 +1,12 @@
+# ============================================================================
+# 应用主配置(随 jar 发布)
+# 约定:
+#   1. 这里只放"与部署环境无关"的默认值;口令、地址等一律用环境变量覆盖;
+#   2. 本机开发的口令写在 application-local.yml(见下方 spring.config.import);
+#   3. 文档 04(部署与运维)列出了完整的环境变量清单。
+# ============================================================================
 spring:
+  # 应用名:出现在启动日志、/actuator/info 与部分基础设施标识中
   application:
     name: shi-saas
   config:
@@ -7,6 +15,9 @@ spring:
     import: optional:file:./application-local.yml,optional:file:./shi-server/application-local.yml
   datasource:
     # 运行时账号:仅 DML 权限(文档 02 第 3.4 节)。口令只从环境变量读取,不设默认值
+    # url 参数:connectionTimeZone=UTC 与 forceConnectionTimeZoneToSession 保证库内时间按 UTC 解释;
+    # useSSL=false 表示与 MySQL 之间不加密(生产应放在内网或改走 TLS);
+    # allowPublicKeyRetrieval=true 允许首次握手取服务端公钥(MySQL 8 默认认证插件需要)
     url: ${SHI_DB_URL:jdbc:mysql://localhost:3306/shi_saas?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&useSSL=false&allowPublicKeyRetrieval=true}
     username: ${SHI_DB_USER:root}
     password: ${SHI_DB_PASSWORD:}
@@ -15,15 +26,21 @@ spring:
     enabled: false
   data:
     redis:
+      # Redis 承担:会话存储、权限版本号、登录限流与账号锁定、分布式锁、定时任务调度(ShedLock)。
+      # 生产应设置口令并限制在内网访问(见文档 04)。
       host: ${SHI_REDIS_HOST:localhost}
       port: ${SHI_REDIS_PORT:6379}
+      # 用独立 database 隔离,避免与同一 Redis 上的其他应用互相清库
       database: ${SHI_REDIS_DATABASE:9}
       password: ${SHI_REDIS_PASSWORD:}
   session:
+    # 会话空闲超时:超过该时间无请求即失效,需要重新登录
     timeout: 30m
     redis:
+      # 会话在 Redis 中的键前缀;多环境共用同一 Redis 时用它区分
       namespace: ${SHI_REDIS_NAMESPACE:shi:session}
   jackson:
+    # 时间统一按 UTC 序列化,前端按用户时区展示;空值字段不输出,减少响应体积
     time-zone: UTC
     default-property-inclusion: non_null
   servlet:
@@ -31,55 +48,73 @@ spring:
       # 略大于 shi.storage.max-file-size:让超限由应用返回统一错误码(1003),
       # 而不是容器直接拒绝、前端拿到 HTML 错误页
       max-file-size: ${SHI_UPLOAD_MAX_FILE_SIZE:25MB}
+      # 单次请求总大小上限(含多个文件与表单字段),同样要留出余量
       max-request-size: ${SHI_UPLOAD_MAX_REQUEST_SIZE:30MB}
 
 shi:
-  # 文件存储(归档文档 10)。默认本地磁盘;接入对象存储时实现 FileStorage 并改 type。
+  # 文件存储。默认本地磁盘;接入对象存储时实现 FileStorage 并改 type。
   storage:
+    # 存储实现:local 为本地磁盘;换成对象存储时改成对应实现名
     type: ${SHI_STORAGE_TYPE:local}
+    # 业务允许的单文件上限(与应用错误码 1003 对应);超过 multipart 上限则先被容器层拒绝
     max-file-size: ${SHI_STORAGE_MAX_FILE_SIZE:20MB}
     local:
       # 生产务必指向独立数据盘;多节点部署必须使用共享卷,否则 A 节点上传的文件 B 节点下载不到
       root: ${SHI_STORAGE_ROOT:./data/files}
   flyway:
+    # 是否执行核心迁移(classpath:db/migration);由本模块装配,不依赖 Boot 默认实现
     enabled: true
     # 迁移账号(DDL 权限)。不设置则退回使用应用数据源;生产务必分离
     url: ${SHI_FLYWAY_URL:}
     user: ${SHI_FLYWAY_USER:}
     password: ${SHI_FLYWAY_PASSWORD:}
+    # 启动时先 repair(用本地脚本校验和覆盖历史表),仅用于开发库"脚本被有意改过"的场景。
+    # 生产保持 false:已执行脚本视为不可变,变更一律新增 V 版本脚本。
+    repair-on-startup: ${SHI_FLYWAY_REPAIR_ON_STARTUP:false}
     # 扩展迁移:业务插件的建表脚本走这里(独立历史表 flyway_schema_history_ext)。
     # 发行版必须默认开启,否则插件装上了却没有自己的表——表现为接口 500 而不是"插件没装上",很难查。
     # 只有"迁移由发布流水线单独执行"的运维模式才需要关掉(见文档 02)。
     ext:
       enabled: ${SHI_FLYWAY_EXT_ENABLED:true}
-  # 业务插件(文档 16)。插件 jar 通过 -Dloader.path=plugins 挂进来,这里只控制"插件自带的菜单怎么落库与授权"。
+  # 业务插件(文档 06)。插件 jar 通过 -Dloader.path=plugins 挂进来,这里只控制"插件自带的菜单怎么落库与授权"。
   # 默认值即推荐值:插件声明的菜单自动写入 sys_menu,并授予平台内置套餐(1)与平台管理员角色(1:1)。
   # 业务租户要看到插件菜单,请在「租户套餐」里勾选,或临时用 grant.extra-roles 指定 租户id:角色id。
   plugin:
+    # 是否把插件声明的菜单幂等写入 sys_menu;关闭后插件接口仍可用,但不会出现在菜单树里
     register-menus: ${SHI_PLUGIN_REGISTER_MENUS:true}
     # 插件接口命名空间:插件必须写在 {api-prefix}/{pluginId}/** 下。
-    # 有它,插件被卸载后才能答"请求的模块已关闭",而不是一句通用 404(见文档 16 第 6 节)。
+    # 有它,插件被卸载后才能答"请求的模块已关闭",而不是一句通用 404(见文档 06 第 6 节)。
     api-prefix: ${SHI_PLUGIN_API_PREFIX:/api/v1/plugin}
+    # 卸载插件后,命中旧接口时是否返回"模块已关闭"的明确提示(关闭则退化为普通 404)
     explain-closed-modules: ${SHI_PLUGIN_EXPLAIN_CLOSED:true}
-    # 配置级停用:jar 仍装着,但菜单隐藏、权限不计入、接口一律 404(见文档 16 第 6.3 节)。
+    # 配置级停用:jar 仍装着,但菜单隐藏、权限不计入、接口一律 404(见文档 06 第 6.3 节)。
     # 逗号分隔,例如 SHI_PLUGIN_DISABLED=demo,crm;适合按客户灰度关闭某条业务线,取消后立刻恢复。
     disabled-plugins: ${SHI_PLUGIN_DISABLED:}
     grant:
+      # 是否自动把插件菜单授予平台租户;关闭后需在「菜单管理」里手工授权
       enabled: ${SHI_PLUGIN_GRANT_ENABLED:true}
   # 运行日志(输出与滚动规则见 logback-spring.xml)。format:text 便于开发阅读,json 供容器/日志平台采集
   log:
+    # 输出格式:text 单行可读;json 结构化,便于 ELK/Loki 等采集
     format: ${SHI_LOG_FORMAT:text}
+    # 日志目录;相对路径基于启动目录,容器部署建议挂载到独立卷
     dir: ${SHI_LOG_DIR:logs}
+    # 历史文件保留天数:超过则自动清理
     max-history: ${SHI_LOG_MAX_HISTORY:30}
+    # 单个日志文件滚动阈值
     max-file-size: ${SHI_LOG_MAX_FILE_SIZE:100MB}
+    # 全部日志文件的总容量上限,超过后删除最旧的
     total-size-cap: ${SHI_LOG_TOTAL_SIZE_CAP:5GB}
 
 mybatis-plus:
   configuration:
+    # 数据库 snake_case 列名自动映射到 Java camelCase 属性
     map-underscore-to-camel-case: true
   global-config:
+    # 启动时不打印 MyBatis-Plus 的 banner,保持日志干净
     banner: false
     db-config:
+      # 主键策略:assign_id = 雪花算法,生成的 Long 由 Jackson 序列化为字符串给前端
       id-type: assign_id
 
 logging:
@@ -95,7 +130,9 @@ logging:
     file: UTF-8
 
 server:
+  # 后端 API 端口;前端开发时由 Vite 代理 /api 到这里
   port: 18099
+  # 优雅停机:收到停止信号后先拒绝新请求,等待在途请求处理完再退出
   shutdown: graceful
 
 management:
@@ -109,9 +146,11 @@ management:
   endpoint:
     health:
       probes:
+        # 暴露 /actuator/health/liveness 与 /readiness,K8s 探针使用
         enabled: true
   info:
     env:
+      # 允许 /actuator/info 输出下方 info.* 的自定义信息
       enabled: true
 
 # 版本号来自 pom,不用手工维护;GET /actuator/info 可见
@@ -121,7 +160,9 @@ info:
     version: @project.version@
 
 springdoc:
+  # OpenAPI 文档地址:供前端生成类型、联调与接口评审使用;生产环境由安全链按 profile 控制
   api-docs:
     path: /v3/api-docs
   swagger-ui:
+    # Swagger UI 页面地址;dev profile 下才会在安全链里放行
     path: /swagger-ui.html

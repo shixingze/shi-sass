@@ -7,6 +7,22 @@ import org.apache.ibatis.reflection.MetaObject;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 
+/**
+ * 公共字段的自动填充:插入写全量,更新只写"操作人 + 时间"。
+ *
+ * <p>插入时填充 createdAt / updatedAt / deleted / version;有登录主体时再填 createdBy / updatedBy。
+ * 时间一律取 UTC,与库里的 {@code connectionTimeZone=UTC} 对齐。
+ *
+ * <p>两条容易踩的规则:
+ * <ul>
+ *   <li><b>租户表强制写入当前租户</b>——只要实体有 tenantId 字段,就用 {@code TenantContext.require()}
+ *       覆盖任何外部传入值,杜绝"前端传 tenantId 越权写别人数据";</li>
+ *   <li><b>更新时显式写 updatedAt</b>——不能依赖列上的 {@code ON UPDATE CURRENT_TIMESTAMP}:
+ *       实体里带着旧值提交时该机制不触发。</li>
+ * </ul>
+ *
+ * <p>操作者由 {@link OperatorProvider} 提供:框架默认返回空,由上层(鉴权侧)注册实际实现。
+ */
 public class ShiMetaObjectHandler implements MetaObjectHandler {
 
     private final OperatorProvider operatorProvider;

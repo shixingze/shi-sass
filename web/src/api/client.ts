@@ -1,14 +1,13 @@
 /**
  * 与后端 /api/v1 对接的最小客户端。
  *
- * 约定(对应架构文档第 13 节):
+ * 约定(对应架构文档第 12 节):
  * - 响应统一为 { code, message, data, traceId },code=0 表示成功;
  * - Long 型 ID 一律是字符串,前端不得当作 number 处理;
  * - 会话使用 httpOnly Cookie(浏览器自动携带,JS 不可读),写操作需带 X-XSRF-TOKEN(取自 XSRF-TOKEN Cookie)。
  */
 
 import type {
-  SecurityCheckReport,
   UserSensitiveResp,
   AuditLogQuery,
   AuditLogResp,
@@ -374,9 +373,6 @@ export function createApiClient(options: ApiClientOptions = {}) {
       /** 下载 / 预览地址:带 Cookie 的同源 GET,inline=true 仅对图片与 PDF 生效。 */
       contentUrl: (id: string, inline = false) =>
         `${baseUrl}${FILES}/${id}/content${inline ? '?inline=true' : ''}`,
-    },
-    security: {
-      check: () => request<SecurityCheckReport>('GET', `${SYSTEM}/security-check`),
     },
     audit: {
       operateLogs: (query: AuditLogQuery = {}) =>

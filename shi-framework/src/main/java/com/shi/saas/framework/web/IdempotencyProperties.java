@@ -1,10 +1,14 @@
 package com.shi.saas.framework.web;
 
+import lombok.Getter;
+import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * 幂等键配置。前缀 {@code shi.idempotency}。
  */
+@Setter
+@Getter
 @ConfigurationProperties(prefix = "shi.idempotency")
 public class IdempotencyProperties {
 
@@ -17,27 +21,4 @@ public class IdempotencyProperties {
     /** 键的最大长度,超过直接拒绝(不写 Redis)。 */
     private int maxKeyLength = 128;
 
-    public boolean isEnabled() {
-        return enabled;
-    }
-
-    public void setEnabled(boolean enabled) {
-        this.enabled = enabled;
-    }
-
-    public long getTtlSeconds() {
-        return ttlSeconds;
-    }
-
-    public void setTtlSeconds(long ttlSeconds) {
-        this.ttlSeconds = ttlSeconds;
-    }
-
-    public int getMaxKeyLength() {
-        return maxKeyLength;
-    }
-
-    public void setMaxKeyLength(int maxKeyLength) {
-        this.maxKeyLength = maxKeyLength;
-    }
 }
